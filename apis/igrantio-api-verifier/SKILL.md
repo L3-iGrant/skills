@@ -1,14 +1,14 @@
 ---
 name: igrantio-api-verifier
-description: 'Verifier group of the iGrant.io OpenID4VC API: create presentation definitions that hold a DCQL query (credential queries, claim sets, credential sets, trusted authorities, the trust rule of each credential query, transaction data templates), send an OpenID4VP 1.0 Authorization Request or a data agreement verification, follow the verification status stream (SSE ticket), read and list the verification history with the trusted list check of each issuer, receive a Digital Credentials API response, revalidate a finished exchange, delete a verification, upload documents for signing, change the verifier configuration, and read the verifier webhook events. Use this skill when you build the relying-party side of an EUDI Wallet (EUDIW) or European Business Wallet (EUBW) integration, or whenever you need the exact verifier path, DCQL field, or enum value.'
+description: 'Verifier group of the iGrant.io OpenID4VC API: create presentation definitions that hold a DCQL query (credential queries, claim sets, credential sets, trusted authorities, the trust rule of each credential query, transaction data templates), send an OpenID4VP 1.0 Authorization Request, an ISO/IEC 18013-5 request in person (NFC or QR engagement, then Bluetooth) or a data agreement verification, follow the verification status stream (SSE ticket), read and list the verification history with the trusted list check of each issuer, receive a Digital Credentials API response or the SessionData of an in-person request, revalidate a finished exchange, delete a verification, upload documents for signing, change the verifier configuration, and read the verifier webhook events. Use this skill when you build the relying-party side of an EUDI Wallet (EUDIW) or European Business Wallet (EUBW) integration, or whenever you need the exact verifier path, DCQL field, or enum value.'
 license: Apache-2.0
 metadata:
   categories: [ows-api, education]
   provider: iGrant.io
-  keywords: OpenID4VP, DCQL, presentation definition, verification, verification history, relying party, transaction data, trusted list check, trust source, Digital Credentials API, dc_api, direct_post.jwt, SSE, status stream, document signing, mso_mdoc, SD-JWT VC, ISO 18013-7, EUDIW, EUBW, eIDAS2
-  version: 2026.11.02
+  keywords: OpenID4VP, DCQL, presentation definition, verification, verification history, relying party, transaction data, trusted list check, trust source, Digital Credentials API, dc_api, direct_post.jwt, SSE, status stream, document signing, mso_mdoc, SD-JWT VC, ISO 18013-7, ISO 18013-5, in person, proximity, NFC, Bluetooth, EUDIW, EUBW, eIDAS2
+  version: 2026.12.01
   source-doc: https://docs.igrant.io/docs/developer-apis/
-  protocols: OpenID4VP-1.0, DCQL, SD-JWT-VC, mso_mdoc, ISO-18013-7-Annex-C, W3C-Digital-Credentials-API, Server-Sent-Events
+  protocols: OpenID4VP-1.0, DCQL, SD-JWT-VC, mso_mdoc, ISO-18013-7-Annex-C, ISO-18013-5, W3C-Digital-Credentials-API, Server-Sent-Events
   auth: Organisation Wallet Suite API key (Authorization "ApiKey <YOUR_API_KEY>")
   requires-skills: igrantio-ows-overview
 ---
@@ -32,6 +32,8 @@ Use it when you must:
 - read the disclosed claims, the `isVerified` result and the trusted list
   check of each issuer;
 - take a Digital Credentials API response from the browser;
+- verify an mdoc in person (ISO/IEC 18013-5): a reader relays the NFC or QR
+  engagement and the Bluetooth messages, and the API does the cryptography;
 - check a finished exchange again after a revocation;
 - let a holder sign a PDF document with a qualified electronic signature.
 
@@ -64,8 +66,9 @@ Record the answers before you write code.
    needs an API key that is bound to it; see `igrantio-api-sandboxes`._
 4. **Operation** - create a presentation definition, send a request, read the
    verification history, or receive a DC API response?
-5. **Response mode** - cross-device QR (`direct_post`) or same-device Digital
-   Credentials API (`dc_api`)? _Recommend QR first._
+5. **Response mode** - cross-device QR (`direct_post`), same-device Digital
+   Credentials API (`dc_api`), or in person with a reader (`version`
+   `iso18013_5`)? _Recommend QR first._
 6. **Signing key** - which key of Key Management signs the requests? _It must
    have a certificate chain. The verifier never signs with another key._
 7. **Trusted issuers** - must the verification fail when the issuer is not in
@@ -80,9 +83,11 @@ Record the answers before you write code.
    the wallet shows an unverified warning for your request.
 
 ## Protocol scope
-- The verifier implements **OpenID4VP 1.0** (`version` `version_01`) and
+- The verifier implements **OpenID4VP 1.0** (`version` `version_01`),
   **ISO/IEC 18013-7 Annex C** (`version` `iso18013_7_annex_c`, mdoc over the
-  Digital Credentials API). `version` is mandatory and has no default.
+  Digital Credentials API) and **ISO/IEC 18013-5** (`version` `iso18013_5`,
+  mdoc in person: NFC or QR engagement, then Bluetooth). `version` is
+  mandatory and has no default.
 - **DCQL is the only query language.** You cannot send a DCQL query inline
   with the verification request: store it in a presentation definition and
   reference it with `presentationDefinitionId`.
@@ -135,13 +140,13 @@ verification").
 
 | Method | Path | Purpose | Documentation |
 | --- | --- | --- | --- |
-| `POST` | `/v4/config/ows/verifier/verifications` | Send an OpenID4VP Authorization Request from a stored presentation definition. | [Send verification request](https://docs.igrant.io/docs/openid4vc-api/config-create-digital-wallet-open-id-verification-request-v-3/) |
+| `POST` | `/v4/config/ows/verifier/verifications` | Send an OpenID4VP Authorization Request, or an ISO/IEC 18013-5 request in person, from a stored presentation definition. | [Send verification request](https://docs.igrant.io/docs/openid4vc-api/config-create-digital-wallet-open-id-verification-request-v-3/) |
 | `POST` | `/v4/config/ows/verifier/data-agreement-verifications` | Send the request of a data agreement of the Consent Building Block. | [Send data agreement verification request](https://docs.igrant.io/docs/openid4vc-api/config-data-agreement-create-verification-request/) |
 | `GET` | `/v4/config/ows/verifier/verifications` | List the verification history, newest first, with `verificationHistoryStats`. Filters below. | [List verification history](https://docs.igrant.io/docs/openid4vc-api/config-list-digital-wallet-open-id-verification-history-v-3/) |
 | `GET` | `/v4/config/ows/verifier/verifications/{verificationId}` | Read one verification. | [Read verification history](https://docs.igrant.io/docs/openid4vc-api/config-read-digital-wallet-open-id-verification-history-v-3/) |
 | `GET` | `/v4/config/ows/verifier/verification-status-stream` | Stream the status of one verification over Server-Sent Events (`?verificationId=`). | [Stream verification status (SSE)](https://docs.igrant.io/docs/openid4vc-api/config-read-digital-wallet-open-id-presentation-status-sse/) |
 | `POST` | `/v4/config/platform/sse-ticket` | Get a one-time ticket for the status stream, for a browser `EventSource`. | [Create SSE ticket](https://docs.igrant.io/docs/openid4vc-api/config-create-sse-ticket/) |
-| `POST` | `/v4/config/ows/verifier/verifications/{verificationId}/response` | Take a Digital Credentials API response from the browser. | [Receive DC API verification response](https://docs.igrant.io/docs/openid4vc-api/config-receive-digital-wallet-open-id-dc-api-response/) |
+| `POST` | `/v4/config/ows/verifier/verifications/{verificationId}/response` | Take a Digital Credentials API response from the browser, or the SessionData of an in-person request from the reader. | [Receive DC API verification response](https://docs.igrant.io/docs/openid4vc-api/config-receive-digital-wallet-open-id-dc-api-response/) |
 | `POST` | `/v4/config/ows/verifier/verifications/{verificationId}/revalidation` | Check the signatures, the revocation status, and the trust of the received credentials again. | [Revalidate verification](https://docs.igrant.io/docs/openid4vc-api/config-revalidate-digital-wallet-open-id-verification/) |
 | `DELETE` | `/v4/config/ows/verifier/verifications/{verificationId}` | Delete one verification (HTTP 200, empty body). | [Delete verification history](https://docs.igrant.io/docs/openid4vc-api/config-delete-digital-wallet-open-id-verification-history/) |
 
@@ -220,10 +225,10 @@ Transport fields:
 
 | Field | Values | Note |
 | --- | --- | --- |
-| `version` | `version_01`, `iso18013_7_annex_c` | Mandatory. See "ISO 18013-7 Annex C" for the rules of the second value. |
-| `responseType` | `vp_token`, `device_response` | Default `vp_token`, the only value of `version_01`. `device_response` is the only value of `iso18013_7_annex_c`. |
+| `version` | `version_01`, `iso18013_7_annex_c`, `iso18013_5` | Mandatory. See "ISO 18013-7 Annex C" and "ISO 18013-5 in person" for the rules of the other values. |
+| `responseType` | `vp_token`, `device_response` | Default `vp_token`, the only value of `version_01`. `device_response` is the only value of `iso18013_7_annex_c` and `iso18013_5`. |
 | `responseMode` | `direct_post`, `direct_post.jwt`, `dc_api`, `dc_api.jwt` | Default `direct_post`. The `.jwt` modes return an encrypted JWE. |
-| `clientIdScheme` | `x509_hash`, `x509_san_dns`, `verifier_attestation`, `redirect_uri` | Default for `version_01`: `x509_hash`. `x509_san_dns` needs a DNS name in the subject alternative names of the leaf certificate. Send none for `iso18013_7_annex_c`. |
+| `clientIdScheme` | `x509_hash`, `x509_san_dns`, `verifier_attestation`, `redirect_uri` | Default for `version_01`: `x509_hash`. `x509_san_dns` needs a DNS name in the subject alternative names of the leaf certificate. Send none for `iso18013_7_annex_c` and `iso18013_5`. |
 | `cryptographicKeyFormat` | `x509` | Default `x509`. Another value gives HTTP 400. |
 | `cryptographicKeyIdentifier` | key id | The signing key (see "Signing key"). |
 | `cryptographicKeyTrustAnchor` | `{"subject", "ski"}` | Optional: the certificate of the chain of the key that wallets list as trust anchor. Needs `cryptographicKeyIdentifier`. |
@@ -250,6 +255,8 @@ definition names. A request uses the key in these cases:
   prefixes.
 - A signed DC API request, whatever the prefix.
 - `iso18013_7_annex_c` with `dcApiRequestType` `signed`.
+- `iso18013_5`, always: the key signs the reader authentication of each
+  request.
 
 Then `cryptographicKeyIdentifier` is mandatory. The key must be an active key
 of the organisation with a certificate chain. Without it, the save gives
@@ -371,6 +378,46 @@ A presentation definition with `version` `iso18013_7_annex_c` needs
 `credential_sets` are refused. To add the mdoc reader authentication, send
 `responseMode` `dc_api` and `dcApiRequestType` `signed` with a signing key.
 
+### ISO 18013-5 in person
+A presentation definition with `version` `iso18013_5` is for a reader, for
+example the Data Verifier app, that gets the device engagement of the wallet
+by an NFC tap or a QR code and talks to the wallet over Bluetooth. The API
+makes the session keys, signs the request and checks the response. The reader
+relays bytes that it cannot read.
+
+The definition needs `responseType` `device_response` and the credential query
+rules of Annex C (only `mso_mdoc`). Reader authentication is always on:
+`cryptographicKeyFormat` `x509` and a `cryptographicKeyIdentifier` (an active
+key with a certificate chain). `cryptographicKeyTrustAnchor` and
+`credentialQueryOptions` are allowed. These members are refused:
+`clientIdScheme`, `responseMode`, `dcApiRequestType`, `expectedOrigins`,
+`encryptedResponseEncValuesSupported`, `directPostRedirectUri`,
+`transactionDataDefinitionType`, `transactionDataCredentialIds` and `scope`.
+
+The flow:
+
+1. The reader gets the DeviceEngagement and the Handover from the wallet.
+2. Send the verification request with `deviceEngagement` and `handover` (see
+   "Send a verification request"). Keep `presentationExchangeId`.
+3. The reader gives `requestObject` (the SessionEstablishment message) to the
+   wallet over Bluetooth, unchanged.
+4. The reader sends the SessionData of the wallet to the response operation
+   (see "Receive a Digital Credentials API response or an in-person
+   response"), and ends the session with the wallet.
+
+The send body after a QR code engagement:
+
+```json
+{
+  "presentationDefinitionId": "<presentationDefinitionId>",
+  "deviceEngagement": "<the text after mdoc: of the QR code>",
+  "handover": "9g"
+}
+```
+
+When the reader cannot finish (time-out, Bluetooth lost), it sends nothing. The
+request keeps `request_sent` and expires as an unanswered request.
+
 ### Update and delete a presentation definition
 `PUT` takes the fields of create. Send the whole `dcqlQuery` in every update:
 without it the answer is HTTP 400 (`Presentation definition is required`).
@@ -404,12 +451,19 @@ template from that definition. A missing, too short or unknown id gives HTTP
 | `individualId` / `mapperId` | Also send the request as a push notification to the device of that individual. Do not send both. |
 | `hasSignatureStamp` / `signatureCoordinate` | For a document signing request (`qes_data`): a visible signature stamp, and its place as exactly four integers `[x1, y1, x2, y2]` in points. |
 | `dataAgreement` | Terms that the holder sees with the request (not in a DC API request). |
+| `deviceEngagement` | `iso18013_5` only, and mandatory there. The DeviceEngagement CBOR bytes exactly as the reader received them, base64url: the text after `mdoc:` of the QR code, or the device engagement of the NFC handover. Do not wrap them in tag 24. |
+| `handover` | `iso18013_5` only, and mandatory there. The CBOR Handover exactly as the reader received it, base64url. QR code: CBOR `null`, which is `9g`. NFC: the CBOR array of the Handover Select and Handover Request messages as byte strings (`null` for the Handover Request of a static handover). |
+
+Send `deviceEngagement` and `handover` exactly as the reader received them. Do
+not decode and encode them again: the wallet derives the session keys from its
+own bytes. For another version, the two fields are refused. For `iso18013_5`,
+the other fields are refused, except `individualId` and `mapperId`, which only
+link the record to the individual (no push notification).
 
 For `qes_data`, upload the PDF first and name it in the transaction data:
 `{"qes_data": {"type": "pdf", "external_link": "<fileExternalLink>"}}`.
 
-How the holder gets the request depends on the `responseMode` of the
-definition:
+How the holder gets the request depends on the definition:
 
 - `direct_post`, `direct_post.jwt`: show `requestUrl` as a QR code, or open
   it as a deep link.
@@ -417,6 +471,8 @@ definition:
   (Chromium) or `dcApiRequest.safari` (Safari) to
   `navigator.credentials.get()` in the browser, then forward the result to the
   response operation. `requestUrl` is empty.
+- `iso18013_5`: the reader gives `requestObject` (the SessionEstablishment
+  message, base64url) to the wallet over Bluetooth. `requestUrl` is empty.
 
 ### The verification history
 The send, read and revalidation operations answer
@@ -426,7 +482,11 @@ The members to read:
 
 - `presentationExchangeId` - the correlation id and the `verificationId` of
   the other operations. `id` holds the same value.
-- `requestUrl` - the Authorization Request URL. Empty for the DC API.
+- `requestUrl` - the Authorization Request URL. Empty for the DC API and for
+  `iso18013_5`.
+- `requestObject` - the Request Object (a JWT). Empty for the DC API. For
+  `iso18013_5`: the SessionEstablishment message, base64url, with the encrypted
+  DeviceRequest and its reader authentication.
 - `dcApiRequest` and `dcApiProtocol` (`openid4vp-v1-unsigned`,
   `openid4vp-v1-signed` or `org-iso-mdoc`) - only for the DC API.
 - `status` - `request_sent` (no wallet fetched the request), `request_received`
@@ -508,14 +568,15 @@ status stream:
    sent an error) or `expired`. The stream sends the current status at once,
    one frame for each change, and ends after a final status.
 
-### Receive a Digital Credentials API response
+### Receive a Digital Credentials API response or an in-person response
 `POST /v4/config/ows/verifier/verifications/{verificationId}/response`
 
 The body takes one of two members:
 
 - `{"response": "<string>"}` - the JWE compact serialization of `dc_api.jwt`,
-  the JSON text of a `dc_api` response, or the base64url encrypted response of
-  `iso18013_7_annex_c`.
+  the JSON text of a `dc_api` response, the base64url encrypted response of
+  `iso18013_7_annex_c`, or the base64url SessionData of `iso18013_5`, as the
+  reader received it.
 - `{"vp_token": {...}}` - the parsed VP Token of a `dc_api` response: each
   credential query `id` mapped to the presentations of the wallet. JSON text
   is accepted too.
@@ -526,6 +587,15 @@ when the request already has a response (a request takes one response). A
 successful answer holds the stored record in another shape than the read
 operation (no `verificationHistory` envelope); read the verification to get
 the documented shape.
+
+For `iso18013_5`, the API decrypts the SessionData with the session key of the
+request and checks each document against the session transcript of the
+request: the issuer signature, the device authentication (signature or MAC),
+the validity, the status list, the trust rule and the match with the request.
+A failed check, a decline of the holder (a status only, or no documents) or an
+error status of the wallet is not an HTTP error: the answer has `status`
+`presentation_acked`, `isVerified` `false` and the reason in
+`presentationValidity`. A response to an expired request is refused.
 
 ### Revalidate a verification
 `POST /v4/config/ows/verifier/verifications/{verificationId}/revalidation`

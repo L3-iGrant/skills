@@ -170,6 +170,12 @@ Request body:
 A signed request always goes by reference, so `requestByReference` changes
 only an unsigned `redirect_uri` request. A DC API request does not use it.
 
+An in-person request (presentation definition `version` `iso18013_5`, ISO/IEC
+18013-5) sends `presentationDefinitionId`, `deviceEngagement` and `handover`:
+base64url of the bytes as the reader received them (QR code handover: `9g`).
+The other members are refused, except `individualId` and `mapperId`. See
+`igrantio-api-verifier`.
+
 **`transactionData`** - the wallet shows it alongside the presentation request
 and signs over it (Strong Customer Authentication). The presentation definition
 decides: when it sets `transactionDataDefinitionType`, the send must carry
@@ -279,7 +285,7 @@ Transaction data binds only to `dc+sd-jwt` credential queries. Exactly one key:
 | Field | Use |
 | --- | --- |
 | `verificationHistory.presentationExchangeId` | **SSE correlation key** - open SSE on this. `id` holds the same value. |
-| `verificationHistory.requestUrl` | `openid4vp://...` Authorization Request URL → **render as QR / same-device deep link**. Empty for a Digital Credentials API request. |
+| `verificationHistory.requestUrl` | `openid4vp://...` Authorization Request URL → **render as QR / same-device deep link**. Empty for a Digital Credentials API request and for an in-person request (`iso18013_5`). |
 | `verificationHistory.status` | `request_sent` → `request_received` → `presentation_acked`. |
 | `verificationHistory.dcApiRequest` / `dcApiProtocol` | Only when the presentation definition uses a `dc_api` or `dc_api.jwt` response mode, or the version `iso18013_7_annex_c` (same-device **Digital Credentials API**, see `igrantio-verifier-frontend`). `dcApiRequest.chrome` (Chromium) or `dcApiRequest.safari` (Safari) is the argument of `navigator.credentials.get()`. `dcApiProtocol`: `openid4vp-v1-signed` \| `openid4vp-v1-unsigned` \| `org-iso-mdoc`. |
 

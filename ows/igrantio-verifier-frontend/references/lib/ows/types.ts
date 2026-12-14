@@ -362,6 +362,13 @@ export interface SendVerificationRequest {
   signatureCoordinate?: [number, number, number, number];
   /** Terms that the holder sees with the request (not in a DC API request). */
   dataAgreement?: Record<string, unknown>;
+  /**
+   * In person (`iso18013_5`) only, and required there: the DeviceEngagement
+   * CBOR bytes exactly as the reader received them, base64url.
+   */
+  deviceEngagement?: string;
+  /** In person only, and required there: the CBOR Handover, base64url (QR code: `9g`). */
+  handover?: string;
 }
 
 /** Digital Credentials API protocol of a verification request. */
