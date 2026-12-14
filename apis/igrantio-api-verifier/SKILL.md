@@ -148,7 +148,7 @@ verification").
 | `GET` | `/v4/config/ows/verifier/verifications/{verificationId}` | Read one verification. | [Read verification history](https://docs.igrant.io/docs/openid4vc-api/config-read-digital-wallet-open-id-verification-history-v-3/) |
 | `GET` | `/v4/config/ows/verifier/verification-status-stream` | Stream the status of one verification over Server-Sent Events (`?verificationId=`). | [Stream verification status (SSE)](https://docs.igrant.io/docs/openid4vc-api/config-read-digital-wallet-open-id-presentation-status-sse/) |
 | `POST` | `/v4/config/platform/sse-ticket` | Get a one-time ticket for the status stream, for a browser `EventSource`. | [Create SSE ticket](https://docs.igrant.io/docs/openid4vc-api/config-create-sse-ticket/) |
-| `POST` | `/v4/config/ows/verifier/verifications/{verificationId}/response` | Take a Digital Credentials API response from the browser, or the SessionData of an in-person request from the reader. | [Receive DC API verification response](https://docs.igrant.io/docs/openid4vc-api/config-receive-digital-wallet-open-id-dc-api-response/) |
+| `POST` | `/v4/config/ows/verifier/verifications/{verificationId}/response` | Take a Digital Credentials API response from the browser, or the SessionData of an in-person request from the reader. | [Receive verification response](https://docs.igrant.io/docs/openid4vc-api/config-receive-digital-wallet-open-id-dc-api-response/) |
 | `POST` | `/v4/config/ows/verifier/verifications/{verificationId}/revalidation` | Check the signatures, the revocation status, and the trust of the received credentials again. | [Revalidate verification](https://docs.igrant.io/docs/openid4vc-api/config-revalidate-digital-wallet-open-id-verification/) |
 | `DELETE` | `/v4/config/ows/verifier/verifications/{verificationId}` | Delete one verification (HTTP 200, empty body). | [Delete verification history](https://docs.igrant.io/docs/openid4vc-api/config-delete-digital-wallet-open-id-verification-history/) |
 
@@ -395,7 +395,8 @@ key with a certificate chain). `cryptographicKeyTrustAnchor` and
 `credentialQueryOptions` are allowed. These members are refused:
 `clientIdScheme`, `responseMode`, `dcApiRequestType`, `expectedOrigins`,
 `encryptedResponseEncValuesSupported`, `directPostRedirectUri`,
-`transactionDataDefinitionType`, `transactionDataCredentialIds` and `scope`.
+`transactionDataDefinitionType`, `transactionDataCredentialIds`, `scope` and
+`hasVerifierDisplayMetadata`.
 
 The flow:
 
@@ -405,8 +406,8 @@ The flow:
 3. The reader gives `requestObject` (the SessionEstablishment message) to the
    wallet over Bluetooth, unchanged.
 4. The reader sends the SessionData of the wallet to the response operation
-   (see "Receive a Digital Credentials API response or an in-person
-   response"), and ends the session with the wallet.
+   (see "Receive a verification response"), and ends the session with the
+   wallet.
 
 The send body after a QR code engagement:
 
@@ -571,7 +572,7 @@ status stream:
    sent an error) or `expired`. The stream sends the current status at once,
    one frame for each change, and ends after a final status.
 
-### Receive a Digital Credentials API response or an in-person response
+### Receive a verification response
 `POST /v4/config/ows/verifier/verifications/{verificationId}/response`
 
 The body takes one of two members:
