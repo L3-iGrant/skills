@@ -32,7 +32,8 @@ Use it when you must:
 - read the disclosed claims, the `isVerified` result and the trusted list
   check of each issuer;
 - take a Digital Credentials API response from the browser;
-- verify an mdoc in person (ISO/IEC 18013-5): a reader relays the NFC or QR
+- verify an mdoc in person (ISO/IEC 18013-5): the Data Verifier app, or any
+  ISO/IEC 18013-5 reader that uses these API calls, relays the NFC or QR
   engagement and the Bluetooth messages, and the API does the cryptography;
 - check a finished exchange again after a revocation;
 - let a holder sign a PDF document with a qualified electronic signature.
@@ -67,8 +68,9 @@ Record the answers before you write code.
 4. **Operation** - create a presentation definition, send a request, read the
    verification history, or receive a DC API response?
 5. **Response mode** - cross-device QR (`direct_post`), same-device Digital
-   Credentials API (`dc_api`), or in person with a reader (`version`
-   `iso18013_5`)? _Recommend QR first._
+   Credentials API (`dc_api`), or in person with the Data Verifier app or
+   another ISO/IEC 18013-5 reader (`version` `iso18013_5`)? _Recommend QR
+   first._
 6. **Signing key** - which key of Key Management signs the requests? _It must
    have a certificate chain. The verifier never signs with another key._
 7. **Trusted issuers** - must the verification fail when the issuer is not in
@@ -379,9 +381,10 @@ A presentation definition with `version` `iso18013_7_annex_c` needs
 `responseMode` `dc_api` and `dcApiRequestType` `signed` with a signing key.
 
 ### ISO 18013-5 in person
-A presentation definition with `version` `iso18013_5` is for a reader, for
-example the Data Verifier app, that gets the device engagement of the wallet
-by an NFC tap or a QR code and talks to the wallet over Bluetooth. The API
+A presentation definition with `version` `iso18013_5` is for a reader: the
+Data Verifier app (Android, iPhone), or any ISO/IEC 18013-5 reader that uses
+these API calls. The reader gets the device engagement of the wallet by an NFC
+tap or a QR code and talks to the wallet over Bluetooth. The API
 makes the session keys, signs the request and checks the response. The reader
 relays bytes that it cannot read.
 
