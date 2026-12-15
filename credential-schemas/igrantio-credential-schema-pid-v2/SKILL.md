@@ -79,6 +79,25 @@ field of each pointer before you plan your data source.
 the picture (`picture` in `dc+sd-jwt`, `portrait` in `mso_mdoc`),
 `issuing_authority` and `issuing_country`.
 
+**Value rules.** The issuer applies these rules of PID Rulebook v1.7 to the
+values:
+
+- The portrait is a JPEG: a data URL (`data:image/jpeg;base64,...`) in
+  `dc+sd-jwt`, and the image bytes (base64 in the request) in `mso_mdoc`.
+  The claim is mandatory, but the person can opt out of it (ARF requirement
+  PID_03): send an empty value, and the credential holds an empty value.
+- `sex` is a number: 0 (not known), 1 (male), 2 (female), 3 (other),
+  4 (inter), 5 (diverse), 6 (open) or 9 (not applicable).
+- `birthdate` (`birth_date` in `mso_mdoc`) is a full date, `YYYY-MM-DD`.
+- `nationalities`, `issuing_country` and the country of the address and of
+  `place_of_birth` are ISO 3166-1 alpha-2 codes.
+- `issuing_jurisdiction` is an ISO 3166-2 code that starts with the issuing
+  country, for example `SE-AB`, or the issuing country code alone.
+- `phone_number` (`mobile_phone_number` in `mso_mdoc`) is `+` and digits.
+- The PID holds **no age claims**. For an age check, use `birthdate` or the
+  EU age verification attestation
+  (`igrantio-credential-schema-age-verification`).
+
 **Optional claims**:
 
 - Birth names: `birth_given_name` and `birth_family_name` in `dc+sd-jwt`;

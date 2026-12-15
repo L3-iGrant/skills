@@ -194,6 +194,10 @@ query:
 | Postal code | `["address", "postal_code"]` | `resident_postal_code` |
 | Country | `["address", "country"]` | `resident_country` |
 
+The portrait is mandatory in the PID, but the person can opt out of it (ARF
+requirement PID_03). The value is then empty. Do not treat an empty portrait
+as a missing claim.
+
 The registry gives no older `namespace` and `claim_name` file for this
 template. The `path` form is the only mDoc form here.
 
