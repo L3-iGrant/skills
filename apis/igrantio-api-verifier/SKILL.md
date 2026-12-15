@@ -234,6 +234,7 @@ Transport fields:
 | `cryptographicKeyFormat` | `x509` | Default `x509`. Another value gives HTTP 400. |
 | `cryptographicKeyIdentifier` | key id | The signing key (see "Signing key"). |
 | `cryptographicKeyTrustAnchor` | `{"subject", "ski"}` | Optional: the certificate of the chain of the key that wallets list as trust anchor. Needs `cryptographicKeyIdentifier`. |
+| `readerAuthentication` | `true`, `false` | `iso18013_5` only. Default `true`: the DeviceRequest has `readerAuth`, signed with the key of `cryptographicKeyIdentifier`, so the key is mandatory. `false`: no `readerAuth` and no key (see "Signing key"). `null` is the same as left out. Another version that sends `true` or `false` gets HTTP 400 (`TODO(error-code)`). Another JSON type gives HTTP 400 (`readerAuthentication: invalid type`). |
 | `dcApiRequestType` | `signed`, `unsigned` | Only with `dc_api` or `dc_api.jwt`. Default `unsigned` for `dc_api` and `signed` for `dc_api.jwt`. Use `signed` for live use. |
 | `expectedOrigins` | array of web origins | `https://host[:port]`, no path. Mandatory for a signed DC API request. Refused for an unsigned OpenID4VP request and outside the DC API modes. `iso18013_7_annex_c` needs exactly one. |
 | `encryptedResponseEncValuesSupported` | `A128CBC-HS256`, `A128GCM`, `A256GCM` | Mandatory for `direct_post.jwt`, which also needs `isCredentialEncryptionEnabled`. `dc_api.jwt` does not use it. |
@@ -245,8 +246,9 @@ Transport fields:
 | `listedClaims` | object | Only for the dashboard builder. You do not need it with the API. |
 
 The answer also has `isExtensionEnabled`, `isSystemManaged`,
-`openIdOrganisationId` and `signingKeyCheck` (`result`: `selected`,
-`not-needed` or `no-key`, with `messages`).
+`openIdOrganisationId`, `signingKeyCheck` (`result`: `selected`,
+`not-needed` or `no-key`, with `messages`) and `readerAuthentication`
+(`true` or `false` for `iso18013_5`, `null` for the other versions).
 
 ### Signing key
 The verifier signs a request only with the key that the presentation
@@ -257,12 +259,13 @@ definition names. A request uses the key in these cases:
   prefixes.
 - A signed DC API request, whatever the prefix.
 - `iso18013_7_annex_c` with `dcApiRequestType` `signed`.
-- `iso18013_5`, always: the key signs the reader authentication of each
-  request. The save needs an `x509` key with a certificate chain. The key is
-  for the mdoc reader use, as for Annex C (`purpose` `annex-c-reader` of the
-  key list): a certificate of the `mdoc-reader` preset (extended key usage
-  `1.0.18013.5.1.6`) or a WRPAC. For another certificate, `signingKeyWarnings`
-  of the answer gives a warning; the save is not refused.
+- `iso18013_5` with `readerAuthentication` `true` (the default): the key signs
+  the reader authentication of each request. The save needs an `x509` key with
+  a certificate chain. The key is for the mdoc reader use, as for Annex C
+  (`purpose` `annex-c-reader` of the key list): a certificate of the
+  `mdoc-reader` preset (extended key usage `1.0.18013.5.1.6`) or a WRPAC. For
+  another certificate, `signingKeyWarnings` of the answer gives a warning; the
+  save is not refused.
 
 Then `cryptographicKeyIdentifier` is mandatory. The key must be an active key
 of the organisation with a certificate chain. Without it, the save gives
@@ -277,6 +280,12 @@ No key is used in these cases:
   HTTP 400).
 - An unsigned DC API request with `clientIdScheme` `redirect_uri`.
 - `iso18013_7_annex_c` without `dcApiRequestType` `signed`.
+- `iso18013_5` with `readerAuthentication` `false`: the DeviceRequest has no
+  `readerAuth`. The wallet cannot authenticate the verifier, so it can show
+  the verifier as a reader that is not verified.
+
+In the last two cases a key is optional. A key that you send is stored, but
+no request uses it.
 
 ### The DCQL query
 `dcqlQuery` holds a mandatory `credentials` array with at least one entry, and
@@ -403,19 +412,21 @@ makes the session keys, signs the request and checks the response. The reader
 relays bytes that it cannot read.
 
 The definition needs `responseType` `device_response` and the credential query
-rules of Annex C (only `mso_mdoc`). Reader authentication is always on:
-`cryptographicKeyFormat` `x509` and a `cryptographicKeyIdentifier` (an active
-key with a certificate chain, for the `annex-c-reader` use;
-`signingKeyWarnings` reports a certificate that does not fit this use). The
-key is mandatory. `cryptographicKeyTrustAnchor` and `credentialQueryOptions` are
-allowed. These members are refused: `clientIdScheme`, `responseMode`,
-`dcApiRequestType`, `expectedOrigins`, `encryptedResponseEncValuesSupported`,
-`directPostRedirectUri`, `transactionDataDefinitionType`,
-`transactionDataCredentialIds`, `scope` and `hasVerifierDisplayMetadata`
-(HTTP 400, `An in-person presentation definition does not use these
-members: <members>. Remove them and send the definition again (version
-iso18013_5).`). `null`, an empty string and an empty array
-count as not sent. An update of an `iso18013_5` definition clears the stored
+rules of Annex C (only `mso_mdoc`). Reader authentication is on by default
+(`readerAuthentication` `true`): `cryptographicKeyFormat` `x509` and a
+`cryptographicKeyIdentifier` (an active key with a certificate chain, for the
+`annex-c-reader` use; `signingKeyWarnings` reports a certificate that does not
+fit this use). The key is then mandatory. With `readerAuthentication` `false`
+the DeviceRequest has no `readerAuth` (it is optional in ISO/IEC 18013-5) and
+no key is needed. Keep the default for live use. `cryptographicKeyTrustAnchor`
+and `credentialQueryOptions` are allowed. These members are refused:
+`clientIdScheme`, `responseMode`, `dcApiRequestType`, `expectedOrigins`,
+`encryptedResponseEncValuesSupported`, `directPostRedirectUri`,
+`transactionDataDefinitionType`, `transactionDataCredentialIds`, `scope` and
+`hasVerifierDisplayMetadata` (HTTP 400, `An in-person presentation definition
+does not use these members: <members>. Remove them and send the definition
+again (version iso18013_5).`). `null`, an empty string and an empty array count
+as not sent. An update of an `iso18013_5` definition clears the stored
 `clientIdScheme`, `responseMode`, `dcApiRequestType`, `expectedOrigins`,
 `encryptedResponseEncValuesSupported`, `directPostRedirectUri`, `scope` and
 `transactionDataCredentialIds`.
@@ -465,12 +476,15 @@ new session. An in-person verification cannot be revalidated.
 
 ### Update and delete a presentation definition
 `PUT` takes the fields of create. Send the whole `dcqlQuery` in every update:
-without it the answer is HTTP 400 (`Presentation definition is required`).
-Each other field that you leave out, send as `null` or send empty keeps its
-stored value, except an empty `expectedOrigins` array, which clears it. The
-server checks each rule that the change touches against the result. For an
-unsigned `redirect_uri` request outside the DC API, the update removes the
-stored key. A request that you sent before keeps its copy of the definition
+without it the answer is HTTP 400 (`Presentation definition is required`). Each
+other field that you leave out, send as `null` or send empty keeps its stored
+value, except an empty `expectedOrigins` array, which clears it. The server
+checks each rule that the change touches against the result. For an unsigned
+`redirect_uri` request outside the DC API, the update removes the stored key.
+An `iso18013_5` definition keeps its `readerAuthentication` when the body has
+none; `true` needs a signing key on the result, and `false` keeps a stored key,
+which no request then uses. An update to another version removes the setting. A
+request that you sent before keeps its copy of the definition
 (`presentationDefinitionSnapshot`).
 
 The delete answers HTTP 204. The verification history of a deleted
@@ -516,7 +530,8 @@ an in-person send sends no push notification. The individual must exist, but
 its push notification token is not checked (no HTTP 500 for a missing token).
 `null`, `false` and an empty value count as not sent. A DeviceEngagement or a
 Handover that is not valid, a cipher suite or a curve that is not supported,
-and a signing key without a certificate chain also give HTTP 400.
+and, with `readerAuthentication` `true`, a signing key without a certificate
+chain also give HTTP 400.
 
 For `qes_data`, upload the PDF first and name it in the transaction data:
 `{"qes_data": {"type": "pdf", "external_link": "<fileExternalLink>"}}`.
@@ -544,7 +559,8 @@ The members to read:
   `iso18013_5`.
 - `requestObject` - the Request Object (a JWT). Empty for the DC API. For
   `iso18013_5`: the SessionEstablishment message, base64url, with the encrypted
-  DeviceRequest and its reader authentication.
+  DeviceRequest (with its reader authentication when the definition has
+  `readerAuthentication` `true`).
 - `presentationDefinitionSnapshot.version` - the protocol of the request
   (`version_01`, `iso18013_7_annex_c` or `iso18013_5`). The verification
   history has no `version` at the root, and the webhook events have no
