@@ -308,6 +308,16 @@ Each entry of `dcqlQuery.credentials[]` needs `id`, `format` and `meta`:
   `path` element is a string, a non-negative integer, or `null`. A
   `jwt_vc_json` path starts with a member of the credential, so a subject
   claim starts with `credentialSubject`.
+- `values` compare exactly (OpenID4VP 1.0 section 6.3). For `mso_mdoc`
+  (`iso18013_7_annex_c` and `iso18013_5`), the wallet does not get `values`:
+  the request to the wallet names only the data elements. The verifier
+  compares the value that the wallet sends. A full-date or a tdate compares by
+  its text form (`2000-01-02`, `2024-01-01T00:00:00Z` for a tdate in UTC), and
+  a byte string matches no value. A value that is not in `values` gives
+  `isVerified` `false`, as on the OpenID4VP path: the `presentationValidity`
+  entry has `noMissingData` `false` and the error `PRES_CLAIMS_MISSING`
+  (`Requested claims were not disclosed`), with the element in
+  `details.missingClaims`, for example `org.iso.18013.5.1/age_over_18`.
 - `claim_sets` - alternative sets of claim `id` values. The wallet answers
   the first set that it can. Only with a non-empty `claims` array.
 - `require_cryptographic_holder_binding` - `true` when the presentation must
@@ -650,7 +660,8 @@ the documented shape.
 For `iso18013_5`, the API decrypts the SessionData with the session key of the
 request and checks each document against the session transcript of the
 request: the issuer signature, the device authentication (signature or MAC),
-the validity, the status list, the trust rule and the match with the request.
+the validity, the status list, the trust rule and the match with the request,
+also the `values` of each claim.
 A failed check, a decline of the holder (a status only, or no documents) or an
 error status of the wallet is not an HTTP error: the answer has `status`
 `presentation_acked`, `isVerified` `false` and the reason in
