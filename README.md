@@ -1,9 +1,27 @@
-# iGrant.io Agent Skills for EUDI Wallet and European Business Wallet integrations
+<h1 align="center">
+    iGrant.io Agent Skills
+</h1>
 
-[![Install via skills.sh](https://img.shields.io/badge/skills.sh-install-green)](https://www.skills.sh/l3-igrant/skills)
-[![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](./LICENSE)
+<p align="center">
+    <a href="https://github.com/L3-iGrant/skills/commits/main" title="Last Commit"><img src="https://img.shields.io/github/last-commit/L3-iGrant/skills?style=flat"></a>
+    <a href="https://github.com/L3-iGrant/skills/issues" title="Open Issues"><img src="https://img.shields.io/github/issues/L3-iGrant/skills?style=flat"></a>
+    <a href="./LICENSE" title="License"><img src="https://img.shields.io/badge/License-Apache%202.0-yellowgreen?style=flat"></a>
+</p>
 
-[Agent Skills](https://agentskills.io) that teach AI coding agents (Claude Code,
+<p align="center">
+  <a href="#about">About</a> •
+  <a href="#quick-start">Quick Start</a> •
+  <a href="#environments">Environments</a> •
+  <a href="#available-skills">Available Skills</a> •
+  <a href="#release-versioning">Release Versioning</a> •
+  <a href="#support">Support</a> •
+  <a href="#contributing">Contributing</a> •
+  <a href="#licensing">Licensing</a>
+</p>
+
+## About
+
+This repository holds [Agent Skills](https://agentskills.io) that teach AI coding agents (Claude Code,
 Cursor, and any agent supporting the `SKILL.md` format) how to build
 **European Digital Identity (EUDI) Wallet (EUDIW)** and **European Business
 Wallet (EUBW)** integrations on the [iGrant.io](https://igrant.io)
@@ -21,7 +39,7 @@ EU Regulation 2024/1183).
 Browse the published skills on
 [skills.sh](https://www.skills.sh/l3-igrant/skills).
 
-## Quick start
+## Quick Start
 
 ```bash
 npx skills add L3-iGrant/skills
@@ -42,20 +60,34 @@ what to build:
 
 **Prerequisites:** an iGrant.io Organisation Wallet Suite (OWS) API key,
 obtained from [support@igrant.io](mailto:support@igrant.io), for the
-environment you integrate with: demo (`https://demo-api.igrant.io`, the
-default) or staging (`https://staging-api.igrant.io`).
+environment you integrate with: demo (the default), staging or production
+(see [Environments](#environments)).
 Issuers and verifiers also register their certificate in the trust list
 (contact support@igrant.io, see
 [trust-list registration](https://docs.igrant.io/docs/trust-relying-party-registration/)).
 See [get started](https://docs.igrant.io/docs/get-started/) and the
 [developer APIs](https://docs.igrant.io/docs/developer-apis).
 
-## Available skills
+## Environments
+
+The skills use these hosts. An API key works only in its own environment.
+
+| Environment | API (base URL of every `/v4` call) | Wallet service (public OpenID4VC endpoints, VCT metadata) | Dashboard |
+| --- | --- | --- | --- |
+| Demo (default) | `https://demo-api.igrant.io` | `https://oid4vc.igrant.io` | `https://demo-business.igrant.io` |
+| Staging | `https://staging-api.igrant.io` | `https://staging-oid4vc.igrant.io` | `https://staging-business.igrant.io` |
+| Production | `https://api.igrant.io` | `https://wallet.igrant.io` | `https://business.igrant.io` |
+
+Your backend calls only the API host. Wallets call the wallet service. The
+dashboard is where your organisation admin manages the organisation and its
+API keys.
+
+## Available Skills
 
 Start with the overview skill. The issuer and verifier skills compose the
 building blocks, so your agent installs only what the task needs. Every skill
 is interactive: it opens with **Prerequisites** (the OWS API key from
-support@igrant.io and the environment: demo or staging) and an
+support@igrant.io and the environment of the key) and an
 **Ask the integrator first** interview, asked one question at a time with a
 recommended default, so the agent locks the setup before writing code. Issuer
 and verifier skills also remind you to register your certificate in the trust
@@ -90,20 +122,23 @@ field reference from the OpenAPI specification and links every operation to
 its page on [docs.igrant.io](https://docs.igrant.io/docs/developer-apis/). The
 documentation is the source of truth: when a skill and the linked page
 disagree, the agent must follow the page and check it for updates.
+Every wallet path has the form `/v4/{group}/ows/{role}/...`, for example
+`/v4/config/ows/issuer/issuance-history`. The webhooks, the sandbox
+organisations and the admin account are under `/v4/config/platform/...` and
+`/v4/onboard/platform/...`. Webhook event types have the form
+`ows.<role>.<resource>.<event>`.
 
 | Skill | API group |
 | --- | --- |
-| [`igrantio-api-issuer`](./apis/igrantio-api-issuer) | Issuer: credential definitions (claim path pointers, `credentialDefinitions[]`), issuance, history, revocation |
-| [`igrantio-api-holder`](./apis/igrantio-api-holder) | Holder: receive and hold credentials, present, deny, notifications with SSE stream |
-| [`igrantio-api-verifier`](./apis/igrantio-api-verifier) | Verifier: DCQL presentation definitions, transaction data, v3 verification, DC API |
-| [`igrantio-api-webhooks`](./apis/igrantio-api-webhooks) | Webhook configuration, event types, ping, deliveries |
-| [`igrantio-api-trust-anchor`](./apis/igrantio-api-trust-anchor) | Trust authorities the wallet accepts |
-| [`igrantio-api-wallet-provider`](./apis/igrantio-api-wallet-provider) | Wallet units, WUA, statistics, wallet deployment |
-| [`igrantio-api-key-management`](./apis/igrantio-api-key-management) | Keys, CSR, certificate chains, QTSP, secure vault |
+| [`igrantio-api-issuer`](./apis/igrantio-api-issuer) | Issuer: issuer configuration, credential definitions (`credentialConfigurations[]`, each with its own X.509 signing key, claim path pointers, credential categories, definition versions), issuance histories, issued credentials, revocation, statistics |
+| [`igrantio-api-holder`](./apis/igrantio-api-holder) | Holder: receive and hold credentials (also wallet-initiated), present, notifications with SSE stream, holder events |
+| [`igrantio-api-verifier`](./apis/igrantio-api-verifier) | Verifier: DCQL presentation definitions, transaction data, verifications, DC API, verifier events |
+| [`igrantio-api-webhooks`](./apis/igrantio-api-webhooks) | Webhook configuration, the wallet event types (`ows.<role>.<resource>.<event>`), the signature over the exact body, retries, webhook status (pause, resume, disable, enable), ping, deliveries |
+| [`igrantio-api-trust-anchor`](./apis/igrantio-api-trust-anchor) | Trust sources of the organisation: trust anchors (X.509 CA certificates), ETSI trusted lists, lists of trusted entities, their entries, usage and statistics |
+| [`igrantio-api-wallet-provider`](./apis/igrantio-api-wallet-provider) | Wallet deployment and performance statistics; for the wallet provider: wallet units, wallet apps, device policy, key attestation, WUA |
+| [`igrantio-api-key-management`](./apis/igrantio-api-key-management) | Key stores, signing keys, CSR and certificate presets, certificate chains, trust anchor selection, test certificates |
 | [`igrantio-api-sandboxes`](./apis/igrantio-api-sandboxes) | Sandbox organisations and the sandbox call style |
-| [`igrantio-api-api-keys`](./apis/igrantio-api-api-keys) | API keys and sandbox binding |
-| [`igrantio-api-team-management`](./apis/igrantio-api-team-management) | Organisation admins (Manage Team): create, read, delete, list, and the passwordless-login switch per admin |
-| [`igrantio-api-user-management`](./apis/igrantio-api-user-management) | The signed-in admin's account (Manage User): profile, avatar, password, and passwordless-login methods with SSE |
+| [`igrantio-api-user-management`](./apis/igrantio-api-user-management) | The admin account of an API key: profile, avatar, and authentication configuration |
 
 ### Trust list skills
 
@@ -169,6 +204,7 @@ definition from it.
 | [`igrantio-dcql-query-payment-wallet-attestation`](./presentation-definitions/igrantio-dcql-query-payment-wallet-attestation) | Payment Wallet Attestation |
 | [`igrantio-dcql-query-pda1`](./presentation-definitions/igrantio-dcql-query-pda1) | PDA1 |
 | [`igrantio-dcql-query-photo-id`](./presentation-definitions/igrantio-dcql-query-photo-id) | Photo ID |
+| [`igrantio-dcql-query-pid`](./presentation-definitions/igrantio-dcql-query-pid) | PID |
 | [`igrantio-dcql-query-pid-v2`](./presentation-definitions/igrantio-dcql-query-pid-v2) | PID (PID Rulebook v1.7) |
 | [`igrantio-dcql-query-qesac`](./presentation-definitions/igrantio-dcql-query-qesac) | QESAC |
 | [`igrantio-dcql-query-sca-payment-account`](./presentation-definitions/igrantio-dcql-query-sca-payment-account) | SCA Payment Account |
@@ -199,16 +235,16 @@ may adjust.
 | [`igrantio-dcql-postal-codes`](./workflows/igrantio-dcql-postal-codes) | DCQL: claim value matching (restricted postal codes) |
 <!-- END SKILLS -->
 
-Every skill ships a runnable TypeScript reference implementation in its
-`references/` folder, so the agent adapts working code rather than generating
-an integration from scratch.
+The issuer, verifier, holder, and consent building blocks ship a runnable
+TypeScript reference implementation in their `references/` folder, so the
+agent adapts working code rather than generating an integration from scratch.
 
-## Release versioning
+## Release Versioning
 
 Each skill is versioned individually through the `metadata.version` field in
 its `SKILL.md`, following the `yyyy.mm.NN` scheme, where `yyyy.mm` is the year
 and month of the release and `NN` is the release number within that month. The
-current release is `2026.09.01`. Versions are bumped whenever a skill's
+current release is `2026.11.02`. Versions are bumped whenever a skill's
 contract changes.
 
 To update installed skills to the latest release:
@@ -235,7 +271,12 @@ We welcome contributions to improve these skills. You can help by:
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines, including the
 canonical locations of the intentionally duplicated reference files.
 
-## Licence
+## Licensing
 
-Apache 2.0. You are free to copy, modify, and distribute these skills. See
-[`LICENSE`](./LICENSE).
+Copyright (c) 2026 iGrant Technologies AB (iGrant.io), Sweden
+
+Licensed under the Apache 2.0 License, Version 2.0 (the "License"); you may not use this file except in compliance with the License.
+
+Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the [LICENSE](./LICENSE) for the specific language governing permissions and limitations under the License.
+
+You are free to copy, modify, and distribute these skills. See also the [NOTICE](./NOTICE) file.

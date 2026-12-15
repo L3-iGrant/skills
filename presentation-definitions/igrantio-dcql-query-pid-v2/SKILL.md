@@ -1,12 +1,12 @@
 ---
 name: igrantio-dcql-query-pid-v2
-description: 'DCQL query template for the Person Identification Data (PID) credential of the EU PID Rulebook v1.7 (vct urn:eudi:pid:1, mDoc doctype eu.europa.ec.eudi.pid.1) from the iGrant.io verifiable data registry. Holds the claim list for dc+sd-jwt and mso_mdoc, with the name, birth name, place of birth, address parts, document number, issuing data, nationalities, portrait and trust anchor. Use this skill when you build an OpenID4VP presentation definition that asks for a PID, or when you need the exact claim path of a PID attribute.'
+description: 'DCQL query template for the Person Identification Data (PID) credential of the EUDI Wallet PID Rulebook (version 1.7) (vct urn:eudi:pid:1, mDoc doctype eu.europa.ec.eudi.pid.1) from the iGrant.io verifiable data registry. Holds the claim list for dc+sd-jwt and mso_mdoc, with the name, birth name, place of birth, address parts, document number, issuing data, nationalities, portrait and trust anchor. Use this skill when you build an OpenID4VP presentation definition against the current PID rule book, or when you need the exact claim path of a PID attribute.'
 license: Apache-2.0
 metadata:
   categories: [dcql-query]
   provider: iGrant.io
-  keywords: DCQL, PID, Person Identification Data, PID Rulebook v1.7, ARF Annex 3.01, urn:eudi:pid:1, eu.europa.ec.eudi.pid.1, place_of_birth, nationalities, personal_administrative_number, presentation definition, OpenID4VP, mso_mdoc, SD-JWT VC, EUDIW, eIDAS2
-  version: 2026.10.13
+  keywords: DCQL, PID, Person Identification Data, PID Rulebook, ARF, urn:eudi:pid:1, eu.europa.ec.eudi.pid.1, place_of_birth, nationalities, personal_administrative_number, presentation definition, OpenID4VP, mso_mdoc, SD-JWT VC, EUDIW, eIDAS2
+  version: 2026.11.02
   source-doc: https://github.com/decentralised-dataexchange/verifiable-data-registry/tree/main/presentationDefinitions/dcqlQuery/pidV2
   registry-version: 2026.4.1
   requires-skills: igrantio-api-verifier
@@ -15,16 +15,16 @@ metadata:
 # DCQL query: PID (PID Rulebook v1.7)
 
 ## When to use
-Use this skill when you ask a wallet for **identity data from a PID that
-follows the EU PID Rulebook v1.7** (ARF Annex 3.01). The vct is
-`urn:eudi:pid:1`.
+Use this skill when you ask a wallet for **identity data under the PID
+Rulebook (version 1.7)** of the EUDI Wallet ARF. It carries more attributes
+than the earlier PID, and it uses a shorter vct, `urn:eudi:pid:1`.
 
 The credential holds:
 
 - The name now and the name at birth: `family_name`, `given_name`,
   `birth_family_name`, `birth_given_name`.
 - The birth data: `birthdate` and the `place_of_birth` object.
-- The address, as one object with eight members.
+- The address, as one object with seven members.
 - The document data: `document_number`, `personal_administrative_number`,
   `date_of_issuance`, `date_of_expiry`, `issuing_authority`,
   `issuing_country`, `issuing_jurisdiction`.
@@ -32,17 +32,10 @@ The credential holds:
   `phone_number`.
 - Two policy claims: `attestation_legal_category` and `trust_anchor`.
 
-The PID holds **no age claims**. For an age check, ask for `birthdate`, or ask
-for the EU age verification attestation instead
-(`igrantio-dcql-query-age-verification`).
-
-The portrait (`picture`, `portrait` in mdoc) is mandatory in the PID, but a
-person can opt out of it: the value is then empty. Do not treat an empty
-portrait as a missing claim.
-
-A PID never signs transaction data (PID Rulebook v1.7, section 5). Do not set
-`transactionDataDefinitionType` on a presentation definition that asks for a
-PID, in any format. The verifier refuses the combination.
+This version holds **no age-over claims**. The earlier PID template holds
+`is_over_18`, `is_over_21` and `is_over_65`. If you need a plain age check
+without a birth date, read `igrantio-dcql-query-pid`, or ask for a dedicated
+age verification attestation.
 
 Ask only for the claims that your use case needs.
 
@@ -50,10 +43,11 @@ Ask only for the claims that your use case needs.
 - An **iGrant.io Organisation Wallet Suite (OWS) API key**. Get it from
   [support@igrant.io](mailto:support@igrant.io). Keep it on the server, in
   an environment variable or a secret manager. The browser never sees it.
-- The **OWS environment** the key belongs to. The default is **demo**
-  (`https://demo-api.igrant.io`). Use **staging**
-  (`https://staging-api.igrant.io`) only when the integrator asks for it.
-  A key works only in its own environment.
+- The **environment** the key belongs to: demo (`https://demo-api.igrant.io`,
+  the default), staging (`https://staging-api.igrant.io`) or production
+  (`https://api.igrant.io`). A key works only in its own environment.
+- A **signing key** with an X.509 certificate chain in Key Management (see
+  `igrantio-api-key-management`). Every signed request needs one.
 
 ## Ask the integrator first
 Ask one question at a time. Wait for the answer. Give the recommended
@@ -61,21 +55,26 @@ default with each question. Look up facts in the project (framework,
 environment variables, an existing backend) instead of asking for them.
 Record the answers before you write code.
 
-1. **Environment** - demo or staging? _Default demo
+1. **Environment** - demo, staging or production? _Default demo
    (`https://demo-api.igrant.io`); a switch later is a configuration
    change._
 2. **API key** - do you have the OWS API key for that environment? If not,
    request it from [support@igrant.io](mailto:support@igrant.io) before you
    continue.
-3. **Format** - `dc+sd-jwt`, `jwt_vc_json` or `mso_mdoc`? _Match the format
-   the issuer used._
+3. **Format** - `dc+sd-jwt` or `mso_mdoc`? _Match the format the issuer
+   used._
 4. **Claims** - which claims does the use case need? _Ask for the minimum._
 5. **Channel** - cross-device QR, same-device Digital Credentials API, or
    both? _Recommend QR first; `igrantio-dcapi-android` and
    `igrantio-dcapi-ios` cover the DC API._
-6. **Trusted authorities** - accept any issuer, or only issuers on a trust
-   list?
-7. **Trust list** - is your Wallet-Relying Party Access Certificate (WRPAC)
+6. **Trusted issuers** - accept any issuer, or only the issuers of a trust
+   source of the organisation? _Default any issuer: no check runs. For live
+   use, set `requiresTrustedCredentialSigner` in `credentialQueryOptions` (see
+   `igrantio-api-verifier`)._
+7. **Signing key** - which key of Key Management signs the requests? _It must
+   be an active key of the organisation with a certificate chain. The verifier
+   signs with no other key._
+8. **Trust list** - is your Wallet-Relying Party Access Certificate (WRPAC)
    registered in the trust list? If not, contact
    [support@igrant.io](mailto:support@igrant.io) and follow
    <https://docs.igrant.io/docs/trust-relying-party-registration/>. Until then
@@ -195,6 +194,10 @@ query:
 | Postal code | `["address", "postal_code"]` | `resident_postal_code` |
 | Country | `["address", "country"]` | `resident_country` |
 
+The portrait is mandatory in the PID, but the person can opt out of it (ARF
+requirement PID_03). The value is then empty. Do not treat an empty portrait
+as a missing claim.
+
 The registry gives no older `namespace` and `claim_name` file for this
 template. The `path` form is the only mDoc form here.
 
@@ -214,7 +217,7 @@ Store the query as a presentation definition, then send the verification
 request.
 
 **Step 1.** Create the presentation definition with
-`POST /v2/config/digital-wallet/openid/sdjwt/presentation-definition`.
+`POST /v4/config/ows/verifier/presentation-definitions`.
 Put one entry in `dcqlQuery.credentials`. Give it an `id`, the `format`, the
 `meta` that the format allows, and the `claims` that you need. Set `version`
 to `version_01`.
@@ -225,6 +228,8 @@ to `version_01`.
 {
   "label": "Confirm name and country",
   "version": "version_01",
+  "cryptographicKeyFormat": "x509",
+  "cryptographicKeyIdentifier": "<KEY_ID_WITH_CERTIFICATE_CHAIN>",
   "responseType": "vp_token",
   "responseMode": "direct_post",
   "dcqlQuery": {
@@ -244,6 +249,12 @@ to `version_01`.
 }
 ```
 
+`cryptographicKeyIdentifier` names the key that signs the request. It must be
+an active key of the organisation with an X.509 certificate chain
+(`igrantio-api-key-management`). A create without it gets HTTP 400: the
+verifier signs with no default key. `cryptographicKeyFormat` is `x509`, the
+only format, and `clientIdScheme` defaults to `x509_hash`.
+
 `mso_mdoc` takes `doctype_value` only:
 
 ```json
@@ -259,13 +270,35 @@ to `version_01`.
 }
 ```
 
-**Step 2.** Send the request with the V3 send operation,
-`POST /v3/config/digital-wallet/openid/sdjwt/verification/send`. Send the
-`presentationDefinitionId` of the record from step 1. Read `vpTokenQrCode`
-for the deep link and `presentationExchangeId` for the correlation id.
+The mDoc doctype is the same for this template and for the earlier PID
+template. Only the claim list tells the two apart. Check the claim names
+against the table above when the wallet returns nothing.
 
-`label` must hold 3 to 100 characters. The server refuses the labels that
-extensions reserve, for example `Age Verification`.
+To accept either PID version in one request, put two entries in
+`credentials`, one for each vct, and add a `credential_sets` entry with one
+option for each identifier, for example
+`"options": [["pid-v2"], ["pid-v1"]]`. An option that lists both identifiers
+asks for both credentials.
+
+A presentation definition that asks for a PID cannot name a
+`transactionDataDefinitionType`: the API refuses it with HTTP 400. A PID key
+does not sign transaction data (PID Rulebook v1.7, section 5).
+
+**Step 2.** Send the request with the send operation,
+`POST /v4/config/ows/verifier/verifications`. Send the
+`presentationDefinitionId` of the record from step 1. The answer is
+`{"verificationHistory": {...}}`. Read `requestUrl` for the QR code or the deep
+link, and `presentationExchangeId` for the correlation id. When the wallet has
+answered, read the verification with
+`GET /v4/config/ows/verifier/verifications/{verificationId}`, where
+`{verificationId}` is the `presentationExchangeId`. `isVerified` is `true`
+when every check passed, and `presentation` holds the disclosed claims.
+
+`label` has 3 to 100 characters and is unique in the organisation: a second
+create with the same label gets HTTP 400. Before you run the sample again,
+change the label, or reuse the `presentationDefinitionId` of the first run.
+The server also refuses the labels that extensions reserve, for example `Age
+Verification`.
 
 For the full operation reference, the transport fields and the response
 shape, read the `igrantio-api-verifier` skill.

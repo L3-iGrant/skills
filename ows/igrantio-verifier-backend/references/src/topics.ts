@@ -1,51 +1,36 @@
 /**
- * OWS digital-wallet webhook topics and exchange-id extraction.
+ * The webhook event types of the wallet that the issuer and verifier backends
+ * subscribe to.
  *
  * Register ISSUER_TOPICS if you issue, VERIFIER_TOPICS if you verify, or both.
- * `extractExchangeId` returns the SSE correlation key (the value the frontend
- * opened its EventSource on) for a given topic + payload `data`.
+ * The create webhook call refuses an unknown event type (400), an event type
+ * whose service is not installed (400 `service_not_installed`) and an event type
+ * whose feature is off for the organisation (403 `feature_disabled`).
+ * `GET /v4/config/platform/webhooks/event-types` lists the types that the
+ * organisation can subscribe to. The SSE key of an event is its `subject.id`:
+ * the credential exchange id of an issuance history, or the
+ * presentationExchangeId of a verification.
  */
 export const ISSUER_TOPICS = [
-  "openid.credential.offer_received",
-  "openid.credential.token_issued",
-  "openid.credential.credential_acked",
-  "openid.credential.credential_accepted",
+  "ows.issuer.issuance_history.offer_retrieved",
+  "ows.issuer.issuance_history.token_issued",
+  "ows.issuer.issuance_history.credential_deferred",
+  "ows.issuer.issuance_history.credential_issued",
+  "ows.issuer.issuance_history.credential_accepted",
+  "ows.issuer.issuance_history.denied",
+  "ows.issuer.issuance_history.expired",
 ] as const;
 
 export const VERIFIER_TOPICS = [
-  "openid.presentation.presentation_acked.v3",
-  "digitalwallet.presentation.verified",
+  "ows.verifier.verification.request_retrieved",
+  "ows.verifier.verification.presentation_received",
+  "ows.verifier.verification.declined",
 ] as const;
 
 export const ALL_TOPICS: string[] = [...ISSUER_TOPICS, ...VERIFIER_TOPICS];
 
-/** topic -> path into `data` where the exchange id lives. */
-const TOPIC_PATHS: Record<string, [string, string]> = {
-  "openid.presentation.presentation_acked.v3": ["presentation", "presentationExchangeId"],
-  "digitalwallet.presentation.verified": ["presentation", "presentationExchangeId"],
-  "openid.credential.offer_received": ["credential", "CredentialExchangeId"],
-  "openid.credential.token_issued": ["credential", "CredentialExchangeId"],
-  "openid.credential.credential_acked": ["credential", "CredentialExchangeId"],
-  "openid.credential.credential_accepted": ["credential", "CredentialExchangeId"],
-};
+const SUPPORTED = new Set<string>(ALL_TOPICS);
 
 export function isSupportedTopic(type: unknown): type is string {
-  return typeof type === "string" && type in TOPIC_PATHS;
-}
-
-export function extractExchangeId(
-  type: string,
-  data: Record<string, unknown>,
-): string | undefined {
-  const path = TOPIC_PATHS[type];
-  if (!path) return undefined;
-  let cur: unknown = data;
-  for (const field of path) {
-    if (cur && typeof cur === "object" && field in (cur as Record<string, unknown>)) {
-      cur = (cur as Record<string, unknown>)[field];
-    } else {
-      return undefined;
-    }
-  }
-  return cur == null ? undefined : String(cur);
+  return typeof type === "string" && SUPPORTED.has(type);
 }

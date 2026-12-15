@@ -1,13 +1,13 @@
 ---
 name: igrantio-usecase-ui
-description: 'Default iGrant.io look and feel for EUDI Wallet (EUDIW) and European Business Wallet (EUBW) use-case frontends, ported at exact values from the iGrant.io use-case SDK and landing page: design tokens, Byrd + Plus Jakarta Sans typography, split layout with sticky stepper cards, uppercase buttons, content card, QR box, status stages, page shell, and strings-driven i18n. Used by default when the user has not specified their own UI or layout.'
+description: 'Default iGrant.io look and feel for EUDI Wallet (EUDIW) and European Business Wallet (EUBW) use-case frontends, ported at exact values from the iGrant.io use-case SDK and landing page: design tokens, Plus Jakarta Sans typography (a free font), split layout with sticky stepper cards, uppercase buttons, content card, QR box, status stages, page shell, and strings-driven i18n. Used by default when the user has not specified their own UI or layout.'
 license: Apache-2.0
 metadata:
   categories: [frontend, education]
   provider: iGrant.io
   keywords: EUDIW, EUBW, eIDAS2, EUDI Wallet, European Business Wallet, UI theme, design tokens, React, i18n
-  version: 2026.09.01
-  design-source: iGrant.io landing page (Navbar.astro, Footer.astro, _variables.scss) + use-case SDK (@igrant/usecase-sdk styles and components)
+  version: 2026.11.02
+  design-source: iGrant.io landing page and the iGrant.io use-case SDK (styles and components)
   font: Plus Jakarta Sans
   auth: none
   requires-skills: igrantio-frontend-client
@@ -30,10 +30,9 @@ No component-library sprawl, and no runtime deps beyond what
 - An **iGrant.io Organisation Wallet Suite (OWS) API key**. Get it from
   [support@igrant.io](mailto:support@igrant.io). Keep it on the server, in
   an environment variable or a secret manager. The browser never sees it.
-- The **OWS environment** the key belongs to. The default is **demo**
-  (`https://demo-api.igrant.io`). Use **staging**
-  (`https://staging-api.igrant.io`) only when the integrator asks for it.
-  A key works only in its own environment.
+- The **environment** the key belongs to: demo (`https://demo-api.igrant.io`,
+  the default), staging (`https://staging-api.igrant.io`) or production
+  (`https://api.igrant.io`). A key works only in its own environment.
 
 ## Ask the integrator first
 Ask one question at a time. Wait for the answer. Give the recommended
@@ -41,7 +40,7 @@ default with each question. Look up facts in the project (framework,
 environment variables, an existing backend) instead of asking for them.
 Record the answers before you write code.
 
-1. **Environment** - demo or staging? _Default demo
+1. **Environment** - demo, staging or production? _Default demo
    (`https://demo-api.igrant.io`); a switch later is a configuration
    change._
 2. **API key** - do you have the OWS API key for that environment? If not,
@@ -50,26 +49,23 @@ Record the answers before you write code.
 3. **Look** - the default iGrant.io look, or your own design system? _Skip
    this skill for your own._
 4. **Languages** - which UI languages? _Strings live in `strings.ts`._
-5. **Fonts** - do you have the Byrd woff2 files? _Otherwise Plus Jakarta Sans
-   is used._
-6. **QR** - the wallet QR is rendered by `igrantio-qr-code` at the
+5. **QR** - the wallet QR is rendered by `igrantio-qr-code` at the
    demonstrator look; confirm the logo for its centre disc.
 
 ## What it provides (`references/`)
 - **`assets/`** - vendored brand assets: `iGrant_210_55_BW.svg` (the white
   iGrant.io logo) and `whatsapp.png`.
 - **`ui/theme.css`** - the single source of truth for every token and
-  use-case style, at exact iGrant.io values: typography (Plus Jakarta Sans
-  body, **Byrd** headings - copy the woff2 files from an iGrant.io
-  deployment's `/assets/fonts/` into `ui/fonts/`, otherwise it falls back to
-  Plus Jakarta Sans), palette, buttons, split layout, stepper cards with the
+  use-case style, at exact iGrant.io values: typography (Plus Jakarta Sans,
+  a free font under the SIL Open Font License, for the body and the headings,
+  with the system font stack as fallback), palette, buttons, split layout, stepper cards with the
   offset-shadow number box, heading scale, content card, step navigation,
   form fields, status stages, and the navbar/footer chrome. Read the file
   for the numbers; do not invent new ones. The QR box carries the frame
   values of the demonstrator wallet QR panel (`igrantio-qr-code`); render
   `WalletQrPanel` from that skill for the full panel.
-- **`ui/Header.tsx`** and **`ui/Footer.tsx`** - a 1:1 port of the landing-page
-  `Navbar.astro` and `Footer.astro` (navbar 5.4375rem = 87px, logo 3.4375rem =
+- **`ui/Header.tsx`** and **`ui/Footer.tsx`** - a 1:1 port of the navbar and
+  the footer of the iGrant.io landing page (navbar 5.4375rem = 87px, logo 3.4375rem =
   55px, black `#000` bar, nav links 16px with 0.125rem letter-spacing and
   carets, bordered language `<select>`, rounded 1.25rem Demo CTA; footer with
   copyright, ISO/IEC 27001 badge, social icons with `#464646` divider borders,

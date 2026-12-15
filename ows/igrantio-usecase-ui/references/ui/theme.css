@@ -2,40 +2,21 @@
  * iGrant.io use-case UI theme.
  * Design tokens plus the default shell layout and primitive styles. Import once
  * (AppShell does this for you). Chrome values (navbar/footer) are ported from
- * the iGrant.io landing page (Navbar.astro, Footer.astro, _variables.scss);
- * use-case values (layout, stepper, buttons, headings, content card) are ported
- * from the iGrant.io use-case SDK (@igrant/usecase-sdk styles/_variables.scss
- * and its component styles). Do not invent new numbers, reuse these.
+ * the iGrant.io landing page; use-case values (layout, stepper, buttons,
+ * headings, content card) are ported from the iGrant.io use-case SDK (its style
+ * variables and component styles). Do not invent new numbers, reuse these.
  */
-
-@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap");
 
 /*
- * Headings use the proprietary "Byrd" face. To match exactly, copy
- * Byrd-Bold and Byrd-Regular (woff2/woff) from an iGrant.io deployment's
- * /assets/fonts/ into a fonts/ folder next to this file; until then the
- * heading font falls back to Plus Jakarta Sans.
+ * Plus Jakarta Sans is a free font (SIL Open Font License 1.1). Body text and
+ * headings use it; the system font stack is the fallback.
  */
-@font-face {
-  font-family: "Byrd";
-  src: url("./fonts/Byrd-Bold.woff2") format("woff2"),
-    url("./fonts/Byrd-Bold.woff") format("woff");
-  font-weight: bold;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Byrd";
-  src: url("./fonts/Byrd-Regular.woff2") format("woff2"),
-    url("./fonts/Byrd-Regular.woff") format("woff");
-  font-weight: normal;
-  font-display: swap;
-}
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap");
 
 :root {
   /* Type */
-  --igr-font-base: "Plus Jakarta Sans", sans-serif;
-  --igr-font-heading: "Byrd", "Plus Jakarta Sans", sans-serif;
+  --igr-font-base: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --igr-font-heading: var(--igr-font-base);
 
   /* Monochrome palette */
   --igr-black: #000;
@@ -51,7 +32,7 @@
   --igr-btn-border: #dfdfdf;
   --igr-link: #228be6;
 
-  /* Status (usecase-sdk) */
+  /* Status (use-case SDK) */
   --igr-success: #28a745;
   --igr-success-dark: #155724; /* completed-step tick circle */
   --igr-success-bg: #dcfce7;
@@ -91,7 +72,7 @@
 }
 
 /* Buttons ------------------------------------------------------------- */
-/* Ported from usecase-sdk Button.module.scss: 32px, uppercase, 2px tracking.
+/* Ported from the use-case SDK button: 32px, uppercase, 2px tracking.
    Default is white with a light border; hover inverts to black. */
 .btn {
   display: inline-flex;
@@ -149,7 +130,7 @@
   color: var(--igr-white);
 }
 
-/* Split layout (usecase-sdk SplitLayout: stepper sidebar + main) ------- */
+/* Split layout (use-case SDK SplitLayout: stepper sidebar + main) ------- */
 .igr-layout {
   display: grid;
   grid-template-columns: 1fr;
@@ -194,7 +175,7 @@
   min-width: 0;
 }
 
-/* Stepper (usecase-sdk VerticalStepper + StepIndicator cards) ---------- */
+/* Stepper (use-case SDK VerticalStepper + StepIndicator cards) ---------- */
 .stepper {
   list-style: none;
   margin: 0;
@@ -324,7 +305,7 @@
   padding-left: 49px;
 }
 
-/* Headings (usecase-sdk Typography: Byrd) ------------------------------ */
+/* Headings (use-case SDK Typography) ------------------------------------ */
 .igr-h1,
 .igr-h2,
 .igr-h3,
@@ -344,7 +325,7 @@
 .igr-h5 { font-size: 1.125rem; font-weight: 600; } /* 18px */
 .igr-h6 { font-size: 1rem; font-weight: 700; }     /* 16px, section title */
 
-/* Content card (usecase-sdk ContentCard: a step's main column) --------- */
+/* Content card (use-case SDK ContentCard: a step's main column) --------- */
 .content-card {
   width: 100%;
   min-height: 0;
@@ -379,7 +360,7 @@
   margin: 0 0 0.6rem;
 }
 
-/* Step navigation (usecase-sdk StepNavigation) ------------------------- */
+/* Step navigation (use-case SDK StepNavigation) ------------------------- */
 .step-nav {
   display: flex;
   justify-content: space-between;
@@ -489,7 +470,7 @@
   color: var(--igr-alert);
 }
 
-/* Navbar chrome (ported from Navbar.astro + _variables.scss) ----------- */
+/* Navbar chrome (ported from the landing-page navbar) ------------------ */
 .igr-navbar {
   height: var(--igr-navbar-height); /* 5.4375rem = 87px */
   background: var(--igr-black);
@@ -619,7 +600,7 @@
   }
 }
 
-/* Footer chrome (ported from Footer.astro) ---------------------------- */
+/* Footer chrome (ported from the landing-page footer) ------------------ */
 .igr-footer {
   position: relative;
   background: var(--igr-black);

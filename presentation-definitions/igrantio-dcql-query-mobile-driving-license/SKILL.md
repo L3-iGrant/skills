@@ -6,7 +6,7 @@ metadata:
   categories: [dcql-query]
   provider: iGrant.io
   keywords: DCQL, mDL, mobile driving licence, ISO 18013-5, org.iso.18013.5.1.mDL, driving_privileges, age_over_18, portrait, mso_mdoc, OpenID4VP, presentation definition, EUDIW, eIDAS2
-  version: 2026.09.01
+  version: 2026.11.02
   source-doc: https://github.com/decentralised-dataexchange/verifiable-data-registry/tree/main/presentationDefinitions/dcqlQuery/mobileDrivingLicense
   requires-skills: igrantio-api-verifier
 ---
@@ -32,10 +32,11 @@ one boolean flag. See `igrantio-dcql-query-age-verification`.
 - An **iGrant.io Organisation Wallet Suite (OWS) API key**. Get it from
   [support@igrant.io](mailto:support@igrant.io). Keep it on the server, in
   an environment variable or a secret manager. The browser never sees it.
-- The **OWS environment** the key belongs to. The default is **demo**
-  (`https://demo-api.igrant.io`). Use **staging**
-  (`https://staging-api.igrant.io`) only when the integrator asks for it.
-  A key works only in its own environment.
+- The **environment** the key belongs to: demo (`https://demo-api.igrant.io`,
+  the default), staging (`https://staging-api.igrant.io`) or production
+  (`https://api.igrant.io`). A key works only in its own environment.
+- A **signing key** with an X.509 certificate chain in Key Management (see
+  `igrantio-api-key-management`). Every signed request needs one.
 
 ## Ask the integrator first
 Ask one question at a time. Wait for the answer. Give the recommended
@@ -43,21 +44,26 @@ default with each question. Look up facts in the project (framework,
 environment variables, an existing backend) instead of asking for them.
 Record the answers before you write code.
 
-1. **Environment** - demo or staging? _Default demo
+1. **Environment** - demo, staging or production? _Default demo
    (`https://demo-api.igrant.io`); a switch later is a configuration
    change._
 2. **API key** - do you have the OWS API key for that environment? If not,
    request it from [support@igrant.io](mailto:support@igrant.io) before you
    continue.
-3. **Format** - `dc+sd-jwt`, `jwt_vc_json` or `mso_mdoc`? _Match the format
-   the issuer used._
+3. **Format** - the registry publishes this template in `mso_mdoc` only, so
+   use `mso_mdoc`.
 4. **Claims** - which claims does the use case need? _Ask for the minimum._
 5. **Channel** - cross-device QR, same-device Digital Credentials API, or
    both? _Recommend QR first; `igrantio-dcapi-android` and
    `igrantio-dcapi-ios` cover the DC API._
-6. **Trusted authorities** - accept any issuer, or only issuers on a trust
-   list?
-7. **Trust list** - is your Wallet-Relying Party Access Certificate (WRPAC)
+6. **Trusted issuers** - accept any issuer, or only the issuers of a trust
+   source of the organisation? _Default any issuer: no check runs. For live
+   use, set `requiresTrustedCredentialSigner` in `credentialQueryOptions` (see
+   `igrantio-api-verifier`)._
+7. **Signing key** - which key of Key Management signs the requests? _It must
+   be an active key of the organisation with a certificate chain. The verifier
+   signs with no other key._
+8. **Trust list** - is your Wallet-Relying Party Access Certificate (WRPAC)
    registered in the trust list? If not, contact
    [support@igrant.io](mailto:support@igrant.io) and follow
    <https://docs.igrant.io/docs/trust-relying-party-registration/>. Until then
@@ -130,7 +136,7 @@ date of each. You cannot ask for one category alone.
 
 ## Use with the iGrant.io API
 Create a presentation definition with
-`POST /v2/config/digital-wallet/openid/sdjwt/presentation-definition`. Put the
+`POST /v4/config/ows/verifier/presentation-definitions`. Put the
 claims into one entry of `dcqlQuery.credentials[]`. Give the entry an `id`, set
 `format` to `mso_mdoc`, and set `meta.doctype_value` to `org.iso.18013.5.1.mDL`.
 `mso_mdoc` allows `doctype_value` only. The server refuses `vct_values` and
@@ -142,6 +148,8 @@ Set `version` to `version_01`.
 {
   "label": "Driving licence check at pickup",
   "version": "version_01",
+  "cryptographicKeyFormat": "x509",
+  "cryptographicKeyIdentifier": "<KEY_ID_WITH_CERTIFICATE_CHAIN>",
   "responseType": "vp_token",
   "responseMode": "direct_post",
   "dcqlQuery": {
@@ -163,19 +171,36 @@ Set `version` to `version_01`.
 }
 ```
 
-Then send the verification request with the V3 send operation,
-`POST /v3/config/digital-wallet/openid/sdjwt/verification/send`, and pass the
-`presentationDefinitionId` of the record that you created. Read the disclosed
-data elements from `presentation` on the verification history record.
+`cryptographicKeyIdentifier` names the key that signs the request. It must be
+an active key of the organisation with an X.509 certificate chain
+(`igrantio-api-key-management`). A create without it gets HTTP 400: the
+verifier signs with no default key. `cryptographicKeyFormat` is `x509`, the
+only format, and `clientIdScheme` defaults to `x509_hash`.
+
+`label` has 3 to 100 characters and is unique in the organisation: a second
+create with the same label gets HTTP 400. Before you run the sample again,
+change the label, or reuse the `presentationDefinitionId` of the first run.
+
+Then send the verification request with the send operation,
+`POST /v4/config/ows/verifier/verifications`, and pass the
+`presentationDefinitionId` of the record that you created. The answer is
+`{"verificationHistory": {...}}`. Show its `requestUrl` as a QR code, or open
+it as a deep link, and keep its `presentationExchangeId`. When the wallet has
+answered, read the verification with
+`GET /v4/config/ows/verifier/verifications/{verificationId}`, where
+`{verificationId}` is the `presentationExchangeId`. `isVerified` is `true`
+when every check passed, and `presentation` holds the disclosed data elements.
 
 For a same-device check in a browser, the presentation definition also supports
-the ISO 18013-7 Annex C profile. That profile needs a different `version` value,
-`trustAnchor` set to `x509`, and `expectedOrigins`. Read `igrantio-api-verifier`
-before you use it.
+the ISO 18013-7 Annex C profile (`version` `iso18013_7_annex_c`). It has its own
+rules, for example `responseType` `device_response`, `cryptographicKeyFormat`
+`x509`, no `clientIdScheme`, `require_cryptographic_holder_binding: true` and
+exactly one origin in `expectedOrigins`. Read `igrantio-dcapi-ios` before you
+use it.
 
 The `igrantio-api-verifier` skill holds the full operation reference: every
 field of the presentation definition, every transport option, and the shape of
-the verification history record.
+the verification record.
 
 ## Source is the registry
 The iGrant.io verifiable data registry is the source of truth for this

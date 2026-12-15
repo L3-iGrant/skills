@@ -1,11 +1,11 @@
 import type {
-  CredentialHistoryResponse,
-  IssueCredentialResponse,
-  IssueInTimeRequest,
+  DcApiReceivePayload,
+  IssuanceHistoryClaimsRequest,
+  IssuanceHistoryCreated,
+  IssuanceHistoryDetail,
+  IssuanceHistoryRevocation,
+  IssueCredentialRequest,
   SendVerificationRequest,
-  StartDeferredRequest,
-  UpdateCredentialHistoryPayload,
-  UpdateCredentialHistoryResponse,
   VerificationHistoryResponse,
   VerificationResponse,
 } from "./types";
@@ -34,34 +34,43 @@ export class OwsError extends Error {
   }
 }
 
+const ISSUANCE_HISTORY = "/v4/config/ows/issuer/issuance-history";
+const VERIFICATIONS = "/v4/config/ows/verifier/verifications";
+
 const PATHS = {
-  issue: "/v2/config/digital-wallet/openid/sdjwt/credential/issue",
-  credentialHistory: (id: string) => `/v2/config/digital-wallet/openid/sdjwt/credential/history/${id}`,
-  verificationSend: "/v3/config/digital-wallet/openid/sdjwt/verification/send",
-  verificationHistory: (id: string) => `/v3/config/digital-wallet/openid/sdjwt/verification/history/${id}`,
+  issuanceHistory: ISSUANCE_HISTORY,
+  issuanceHistoryItem: (credentialExchangeId: string) =>
+    `${ISSUANCE_HISTORY}/${encodeURIComponent(credentialExchangeId)}`,
+  verifications: VERIFICATIONS,
+  verification: (id: string) => `${VERIFICATIONS}/${encodeURIComponent(id)}`,
 } as const;
 
 export interface OwsClient {
-  issuance: {
-    /** InTime: claims known now - wallet receives the finished credential. */
-    issueInTime(payload: IssueInTimeRequest): Promise<IssueCredentialResponse>;
-    /** Deferred: create the offer now; supply claims later via completeDeferred(). */
-    startDeferred(payload: StartDeferredRequest): Promise<IssueCredentialResponse>;
-    /** Supply the claims for a deferred issuance (PUT credential/history/{id}). */
-    completeDeferred(
-      credentialExchangeId: string,
-      payload: UpdateCredentialHistoryPayload,
-    ): Promise<UpdateCredentialHistoryResponse>;
-    /** Read the current issuance state. */
-    readHistory(credentialExchangeId: string): Promise<CredentialHistoryResponse>;
-    deleteHistory(credentialExchangeId: string): Promise<void>;
+  issuanceHistory: {
+    /**
+     * Issue a credential: one credential offer for all the credential
+     * configurations of the definition, and one issuance history for each.
+     * `in_time` needs the claims of each configuration in `credentials`.
+     */
+    issue(payload: IssueCredentialRequest): Promise<IssuanceHistoryCreated>;
+    /** Give the claims of a `deferred` issuance history (PUT .../issuance-history/{id}/claims). */
+    supplyClaims(credentialExchangeId: string, payload: IssuanceHistoryClaimsRequest): Promise<IssuanceHistoryDetail>;
+    /** Read one issuance history; `includeClaims` adds the claims. */
+    read(credentialExchangeId: string, options?: { includeClaims?: boolean }): Promise<IssuanceHistoryDetail>;
+    /** Delete one issuance history and stop its offer (204). */
+    delete(credentialExchangeId: string): Promise<void>;
+    /** Revoke every issued credential of the issuance history. Final. */
+    revoke(credentialExchangeId: string, reason?: string): Promise<IssuanceHistoryRevocation>;
   };
   verification: {
-    /** Send a DCQL verification request; returns the QR URI + presentationExchangeId. */
+    /** Send a DCQL verification request; the answer has `requestUrl` (the QR URI) and the presentationExchangeId. */
     sendRequest(payload: SendVerificationRequest): Promise<VerificationResponse>;
-    /** Read the verification result (verified flag + disclosed claims). */
+    /** Read the verification: `isVerified` and the disclosed claims (`presentation`). */
     readHistory(presentationExchangeId: string): Promise<VerificationHistoryResponse>;
+    /** Delete the verification (200, empty body). */
     deleteHistory(presentationExchangeId: string): Promise<void>;
+    /** Post the wallet answer of a same-device Digital Credentials API request back to OWS. */
+    receiveDcApiResponse(presentationExchangeId: string, payload: DcApiReceivePayload): Promise<unknown>;
   };
   /** Escape hatch for ad-hoc calls. */
   request<T>(method: string, path: string, body?: unknown): Promise<T>;
@@ -82,22 +91,26 @@ export function createOwsClient(config: OwsClientConfig): OwsClient {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!res.ok) throw new OwsError(res.status, await res.text().catch(() => ""));
-    if (res.status === 204) return undefined as T;
-    return (await res.json()) as T;
+    // A delete answers 204 (or 200) with an empty body.
+    const text = await res.text();
+    return (text ? JSON.parse(text) : undefined) as T;
   }
 
   return {
-    issuance: {
-      issueInTime: (payload) => request("POST", PATHS.issue, payload),
-      startDeferred: (payload) => request("POST", PATHS.issue, payload),
-      completeDeferred: (id, payload) => request("PUT", PATHS.credentialHistory(id), payload),
-      readHistory: (id) => request("GET", PATHS.credentialHistory(id)),
-      deleteHistory: (id) => request("DELETE", PATHS.credentialHistory(id)),
+    issuanceHistory: {
+      issue: (payload) => request("POST", PATHS.issuanceHistory, payload),
+      supplyClaims: (id, payload) => request("PUT", `${PATHS.issuanceHistoryItem(id)}/claims`, payload),
+      read: (id, options) =>
+        request("GET", `${PATHS.issuanceHistoryItem(id)}${options?.includeClaims ? "?include=claims" : ""}`),
+      delete: (id) => request("DELETE", PATHS.issuanceHistoryItem(id)),
+      revoke: (id, reason) =>
+        request("POST", `${PATHS.issuanceHistoryItem(id)}/revocation`, reason ? { reason } : {}),
     },
     verification: {
-      sendRequest: (payload) => request("POST", PATHS.verificationSend, payload),
-      readHistory: (id) => request("GET", PATHS.verificationHistory(id)),
-      deleteHistory: (id) => request("DELETE", PATHS.verificationHistory(id)),
+      sendRequest: (payload) => request("POST", PATHS.verifications, payload),
+      readHistory: (id) => request("GET", PATHS.verification(id)),
+      deleteHistory: (id) => request("DELETE", PATHS.verification(id)),
+      receiveDcApiResponse: (id, payload) => request("POST", `${PATHS.verification(id)}/response`, payload),
     },
     request,
   };

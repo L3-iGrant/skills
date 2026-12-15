@@ -6,7 +6,7 @@ metadata:
   categories: [credential-schema]
   provider: iGrant.io
   keywords: certificate of registration, company registration, business register, CertificateOfRegistration, org.iso.18013.5.1.cor, orgNumber, registeredAddress, EUBW, European Business Wallet, SD-JWT VC, dc+sd-jwt, jwt_vc_json, mso_mdoc, claim path pointer, credential definition
-  version: 2026.09.01
+  version: 2026.11.02
   source-doc: https://github.com/decentralised-dataexchange/verifiable-data-registry/tree/main/credentialSchemas/claimPathPointer/certificateOfRegistration
   schema-version: 2025.7.1
   formats: dc+sd-jwt, jwt_vc_json, mso_mdoc
@@ -37,10 +37,11 @@ template.
 - An **iGrant.io Organisation Wallet Suite (OWS) API key**. Get it from
   [support@igrant.io](mailto:support@igrant.io). Keep it on the server, in
   an environment variable or a secret manager. The browser never sees it.
-- The **OWS environment** the key belongs to. The default is **demo**
-  (`https://demo-api.igrant.io`). Use **staging**
-  (`https://staging-api.igrant.io`) only when the integrator asks for it.
-  A key works only in its own environment.
+- The **environment** the key belongs to: demo (`https://demo-api.igrant.io`,
+  the default), staging (`https://staging-api.igrant.io`) or production
+  (`https://api.igrant.io`). A key works only in its own environment.
+- A **signing key** with an X.509 certificate chain in Key Management (see
+  `igrantio-api-key-management`). Each credential configuration names one.
 
 ## Ask the integrator first
 Ask one question at a time. Wait for the answer. Give the recommended
@@ -48,7 +49,7 @@ default with each question. Look up facts in the project (framework,
 environment variables, an existing backend) instead of asking for them.
 Record the answers before you write code.
 
-1. **Environment** - demo or staging? _Default demo
+1. **Environment** - demo, staging or production? _Default demo
    (`https://demo-api.igrant.io`); a switch later is a configuration
    change._
 2. **API key** - do you have the OWS API key for that environment? If not,
@@ -59,12 +60,14 @@ Record the answers before you write code.
    rule book requires mdoc._
 4. **Claims** - all claims of the schema, or a subset? _Mandatory claims
    stay._
-5. **Issuance mode** - `InTime` (claims known now) or `Deferred` (claims
+5. **Issuance mode** - `in_time` (claims known now) or `deferred` (claims
    arrive later)?
 6. **Revocation** - status list on? _Recommend on for any credential with a
    lifetime._
-7. **Signing** - a DID key or an X.509 certificate (`x5c`)? _X.509 is needed
-   for mdoc and for the trust list._
+7. **Signing key** - which key of Key Management signs the credentials?
+   _`x509` is the only key format. The key must be an active key of the
+   organisation with a certificate chain. Each credential configuration names
+   it._
 8. **Trust list** - is your issuer certificate (the trust anchor) registered
    in the trust list? If not, contact
    [support@igrant.io](mailto:support@igrant.io) and follow
@@ -375,31 +378,40 @@ the business activity.
 ## Use with the iGrant.io API
 Create a credential definition with:
 
-`POST /v2/config/digital-wallet/openid/sdjwt/credential-definition`
+`POST /v4/config/ows/issuer/credential-definitions`
 
-Put one entry in `credentialDefinitions[]` for each format that you publish, and
-copy the `claims` array of the matching schema document into that entry.
+Put one entry in `credentialConfigurations[]` for each format that you
+publish, and copy the `claims` array of the matching schema document into that
+entry.
 
+- Set `label` to a name that is unique in the organisation (see below).
 - Set `version` to `version_01` at the top level of the request.
-- For `dc+sd-jwt`: set `vct` to `CertificateOfRegistration`, put the array in
-  `claims.claims`, and set `validationPath` to `$`.
+- In each entry, set `cryptographicKeyFormat` to `x509` and
+  `cryptographicKeyIdentifier` to the id of your signing key. The key must be
+  an active key of the organisation with an X.509 certificate chain
+  (`igrantio-api-key-management`). A key at the top level of the request gets
+  HTTP 400.
+- For `dc+sd-jwt`: set `vct` to `CertificateOfRegistration`, and put the array
+  in `claims.claims`.
 - For `jwt_vc_json`: set `type` to an array that holds
-  `CertificateOfRegistration`, put the array in `credentialDefinition.claims`,
-  and set `validationPath` to `$.vc`.
-- For `mso_mdoc`: set `doctype` to `org.iso.18013.5.1.cor`, put the array in
-  `claims.claims`, and set `validationPath` to `$`.
+  `CertificateOfRegistration`, and put the array in
+  `credentialDefinition.claims`.
+- For `mso_mdoc`: set `doctype` to `org.iso.18013.5.1.cor`, and put the array
+  in `claims.claims`.
+- Leave out `validationPath`. The issuer sets `$` for `dc+sd-jwt` and
+  `mso_mdoc`, and `$.vc` for `jwt_vc_json`.
 
 ```json
 {
   "label": "Issue Certificate Of Registration",
   "version": "version_01",
-  "credentialDefinitions": [
+  "credentialConfigurations": [
     {
       "credentialFormat": "dc+sd-jwt",
       "vct": "CertificateOfRegistration",
-      "validationPath": "$",
-      "supportRevocation": true,
-      "revocationMethod": "status_list",
+      "cryptographicKeyFormat": "x509",
+      "cryptographicKeyIdentifier": "<KEY_ID_WITH_CERTIFICATE_CHAIN>",
+      "revocation": { "enabled": true, "method": "status_list", "revokeWhenHolderDeletes": true },
       "claims": {
         "claims": [
           { "path": ["name"], "mandatory": true, "limitDisclosure": true },
@@ -417,10 +429,19 @@ copy the `claims` array of the matching schema document into that entry.
 ```
 
 The example shows three claims. Send the full array when you want the full
-schema. A company can close, so set `supportRevocation` to `true`.
+schema. A company can close, so set `revocation.enabled` to `true`.
 
-When you issue, the top key of `claims` for the `mso_mdoc` entry is the
-namespace `org.iso.18013.5.1`.
+`label` has 3 to 100 characters and is unique in the organisation: a second
+create with the same label gets HTTP 400. Before you run the sample again,
+change the label, or reuse the `id` of the first run.
+
+Keep the `credentialConfigurationId` of each entry from the answer. To issue,
+call `POST /v4/config/ows/issuer/issuance-history`. One call offers every
+configuration of the definition, so an `in_time` call gives one entry in
+`credentials: [{"credentialConfigurationId", "claims"}]` for each
+configuration. In `claims`, a `dc+sd-jwt` entry takes the claims as they are, a
+`jwt_vc_json` entry takes `{"credentialSubject": {...}}`, and an `mso_mdoc`
+entry takes the namespace as the top key: `{"org.iso.18013.5.1": {...}}`.
 
 Read `igrantio-api-issuer` for the full operation reference: every request
 field, the display options, revocation, and the issue operation that fills these

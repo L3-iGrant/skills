@@ -3,7 +3,7 @@
  *
  *   npm run register-webhook -- <tenant-slug>
  *
- * Requires env: OWS_BASE_URL, WEBHOOK_SECRET_KEY, PUBLIC_BASE_URL, and the
+ * Requires env: OWS_ENV/OWS_BASE_URL, WEBHOOK_SECRET_KEY, PUBLIC_BASE_URL, and the
  * tenant's OWS_TENANT_<SLUG>_API_KEY. The payloadUrl is `${PUBLIC_BASE_URL}/webhook`.
  */
 import { config } from "../src/config";
@@ -40,3 +40,6 @@ const result = await registerWebhook({
 });
 
 console.log(JSON.stringify({ tenant, payloadUrl: `${config.publicBaseUrl}/webhook`, ...result }, null, 2));
+if (result.missingTopics.length) {
+  console.warn("The webhook exists without these event types. Update the webhook to add them.");
+}

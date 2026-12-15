@@ -1,11 +1,13 @@
 import { useCallback, useRef, useState } from "react";
 import { useOwsClient, useSSE } from "../../lib/ows";
 import type {
-  IssuanceSSEData,
-  IssueInTimeRequest,
+  IssuanceClaims,
+  IssuanceHistoryCreatedItem,
+  IssuanceHistoryEventData,
+  IssuanceHistoryStatus,
+  IssueCredentialEntry,
+  IssueCredentialRequest,
   OwsWebhookEvent,
-  StartDeferredRequest,
-  UpdateCredentialHistoryPayload,
 } from "../../lib/ows";
 
 export interface IssuanceConfig {
@@ -15,34 +17,88 @@ export interface IssuanceConfig {
   webhookBaseUrl: string;
 }
 
-export type IssuanceStatus = "idle" | "offer_ready" | "scanned" | "issued" | "error";
+export type IssuanceFlowStatus = "idle" | "offer_ready" | "scanned" | "issued" | "error";
 
 export interface IssuanceState {
-  status: IssuanceStatus;
-  /** credentialOffer URI → render as QR or open in wallet. */
+  status: IssuanceFlowStatus;
+  /** `offer.uri` of the issue answer: render as QR or open in wallet. */
   offerUri: string | null;
-  credentialExchangeId: string | null;
+  /** The transaction code that the issuer made (pre-authorised offers); show it to the holder. */
+  transactionCode: string | null;
+  /** The id of the credential offer. */
+  offerId: string | null;
+  /** One issuance history for each credential configuration, with its latest status. */
+  issuanceHistory: IssuanceHistoryCreatedItem[];
   error: string | null;
 }
 
+/** The wallet has the offer: the flow moves to "scanned". */
+const SCANNED = new Set<IssuanceHistoryStatus>([
+  "offer_retrieved",
+  "token_issued",
+  "credential_deferred",
+  "claims_supplied",
+]);
+/** The wallet has the credential (issued) or has confirmed it (accepted). */
+const ISSUED = new Set<IssuanceHistoryStatus>(["credential_issued", "credential_accepted"]);
+/** Deferred only: the wallet has the offer, so the claims can go now. */
+const SUPPLY_CLAIMS = new Set<IssuanceHistoryStatus>(["offer_retrieved", "token_issued", "credential_deferred"]);
+
+const EMPTY: IssuanceState = {
+  status: "idle",
+  offerUri: null,
+  transactionCode: null,
+  offerId: null,
+  issuanceHistory: [],
+  error: null,
+};
+
+/** The flow status from the statuses of all issuance histories of the offer. */
+function flowStatusOf(statuses: Iterable<IssuanceHistoryStatus>): IssuanceFlowStatus {
+  const all = [...statuses];
+  if (all.length > 0 && all.every((s) => ISSUED.has(s))) return "issued";
+  if (all.some((s) => SCANNED.has(s) || ISSUED.has(s))) return "scanned";
+  return "offer_ready";
+}
+
 /**
- * Issuer flow (OpenID4VCI): request issuance, expose the offer QR, and resolve
- * the outcome via SSE. Supports in-time issuance (claims known now) and deferred
- * issuance (claims supplied once the wallet picks up the offer).
+ * The deferred claims of each issuance history: the entry with the same
+ * credentialConfigurationId, or the only entry for the only issuance history.
+ */
+function claimsByExchangeId(
+  items: IssuanceHistoryCreatedItem[],
+  entries: IssueCredentialEntry[],
+): Map<string, IssuanceClaims> {
+  const result = new Map<string, IssuanceClaims>();
+  for (const item of items) {
+    const entry =
+      entries.find((e) => e.credentialConfigurationId === item.credentialConfigurationId) ??
+      (items.length === 1 && entries.length === 1 ? entries[0] : undefined);
+    if (entry?.claims) result.set(item.credentialExchangeId, entry.claims);
+  }
+  return result;
+}
+
+/**
+ * Issuer flow (OpenID4VCI): issue a credential, expose the offer QR, and
+ * resolve the outcome from the issuer events over SSE.
+ *
+ * One issue call makes one credential offer and one issuance history for each
+ * credential configuration of the definition. The hook follows all of them on
+ * one SSE stream, keyed by their credential exchange ids. The flow is "issued"
+ * when every issuance history is issued, and "error" when one is denied or
+ * expires. Supports in-time issuance (claims known now) and deferred issuance
+ * (claims supplied once the wallet picks up the offer).
  */
 export function useIssuance({ proxyBaseUrl, webhookBaseUrl }: IssuanceConfig) {
   const client = useOwsClient(proxyBaseUrl);
   const { open, close } = useSSE();
 
-  const [state, setState] = useState<IssuanceState>({
-    status: "idle",
-    offerUri: null,
-    credentialExchangeId: null,
-    error: null,
-  });
-  const deferredClaimsRef = useRef<UpdateCredentialHistoryPayload | null>(null);
-  /** Deferred flows only: set once completeDeferred's PUT has actually delivered the claims. */
-  const deferredDoneRef = useRef(false);
+  const [state, setState] = useState<IssuanceState>(EMPTY);
+  /** Credential exchange id -> latest status, for the issuance histories of the current offer. */
+  const statusesRef = useRef(new Map<string, IssuanceHistoryStatus>());
+  /** Deferred flows only: the claims to give, by credential exchange id. Removed when the PUT starts. */
+  const pendingClaimsRef = useRef(new Map<string, IssuanceClaims>());
 
   const fail = useCallback((message: string) => {
     setState((s) => ({ ...s, status: "error", error: message }));
@@ -50,96 +106,104 @@ export function useIssuance({ proxyBaseUrl, webhookBaseUrl }: IssuanceConfig) {
 
   const handleEvent = useCallback(
     (event: OwsWebhookEvent) => {
-      const credential = (event.data as IssuanceSSEData).credential;
-      if (!credential) return;
+      const summary = (event.data as IssuanceHistoryEventData).issuanceHistory;
+      if (!summary) return;
+      const id = summary.credentialExchangeId;
+      const statuses = statusesRef.current;
+      // An event of another offer (for example after a refresh).
+      if (!statuses.has(id)) return;
+      statuses.set(id, summary.status);
 
-      // Deferred: the wallet has the offer - supply the claims now.
-      if (
-        credential.status === "offer_received" &&
-        deferredClaimsRef.current &&
-        credential.CredentialExchangeId
-      ) {
-        setState((s) => ({ ...s, status: "scanned" }));
-        client.issuance
-          .completeDeferred(credential.CredentialExchangeId, deferredClaimsRef.current)
-          .then(() => {
-            deferredDoneRef.current = true;
-          })
-          .catch((e) => {
-            deferredDoneRef.current = false;
-            fail(e instanceof Error ? e.message : String(e));
-          });
+      if (summary.status === "denied" || summary.status === "expired") {
+        const reason = (event.data as IssuanceHistoryEventData).reason?.description;
+        fail(reason || (summary.status === "expired" ? "The offer expired" : "The issuer refused the issuance"));
+        close();
         return;
       }
 
-      if (credential.status === "credential_accepted" || credential.status === "token_issued") {
-        // OWS fires token_issued even when the completing PUT failed, so a deferred
-        // issuance is only truly "issued" once completeDeferred actually delivered the claims.
-        if (deferredClaimsRef.current && !deferredDoneRef.current) return;
-        setState((s) => ({ ...s, status: "issued" }));
-        close();
+      // Deferred: the wallet has the offer - give the claims of this issuance history now, once.
+      // The backend keeps only the latest event, so any of these statuses can come first.
+      const claims = pendingClaimsRef.current.get(id);
+      if (claims && SUPPLY_CLAIMS.has(summary.status)) {
+        pendingClaimsRef.current.delete(id);
+        client.issuanceHistory
+          .supplyClaims(id, { claims })
+          .catch((e) => fail(e instanceof Error ? e.message : String(e)));
       }
+
+      const next = flowStatusOf(statuses.values());
+      setState((s) =>
+        s.status === "error"
+          ? s
+          : {
+              ...s,
+              status: next,
+              issuanceHistory: s.issuanceHistory.map((h) =>
+                h.credentialExchangeId === id ? { ...h, status: summary.status } : h,
+              ),
+            },
+      );
+      if (next === "issued") close();
     },
     [client, close, fail],
   );
 
-  const start = useCallback(
-    (exchangeId: string, offerUri: string) => {
-      setState({ status: "offer_ready", offerUri, credentialExchangeId: exchangeId, error: null });
-      open(exchangeId, webhookBaseUrl, handleEvent);
+  const issueAndOpen = useCallback(
+    async (payload: IssueCredentialRequest, deferredCredentials: IssueCredentialEntry[]) => {
+      try {
+        const created = await client.issuanceHistory.issue(payload);
+        const items = created?.issuanceHistory ?? [];
+        if (!created?.offer?.uri || items.length === 0) {
+          throw new Error("The issue answer has no offer.uri or no issuance history");
+        }
+        statusesRef.current = new Map(items.map((i) => [i.credentialExchangeId, i.status]));
+        pendingClaimsRef.current = claimsByExchangeId(items, deferredCredentials);
+        setState({
+          status: "offer_ready",
+          offerUri: created.offer.uri,
+          transactionCode: created.offer.transactionCode,
+          offerId: created.offer.offerId,
+          issuanceHistory: items,
+          error: null,
+        });
+        // One stream for all the issuance histories of the offer.
+        open(
+          items.map((i) => i.credentialExchangeId),
+          webhookBaseUrl,
+          handleEvent,
+        );
+      } catch (e) {
+        fail(e instanceof Error ? e.message : String(e));
+      }
     },
-    [open, webhookBaseUrl, handleEvent],
+    [client, open, webhookBaseUrl, handleEvent, fail],
   );
 
-  /** Claims are known now; the wallet receives the finished credential. */
+  /** The claims are known now: `credentials` holds the claims of each configuration. */
   const issueInTime = useCallback(
-    async (payload: IssueInTimeRequest) => {
-      deferredClaimsRef.current = null;
-      deferredDoneRef.current = false;
-      try {
-        const { credentialHistory } = await client.issuance.issueInTime(payload);
-        if (!credentialHistory?.CredentialExchangeId || !credentialHistory.credentialOffer) {
-          throw new Error("Issuance response missing CredentialExchangeId/credentialOffer");
-        }
-        start(credentialHistory.CredentialExchangeId, credentialHistory.credentialOffer);
-      } catch (e) {
-        fail(e instanceof Error ? e.message : String(e));
-      }
+    async (payload: Omit<IssueCredentialRequest, "mode">) => {
+      await issueAndOpen({ ...payload, mode: "in_time" }, []);
     },
-    [client, start, fail],
+    [issueAndOpen],
   );
 
-  /** Create the offer now; `claims` are pushed once the wallet picks it up. */
+  /**
+   * Make the offer now; the claims of each configuration (`credentials`) are
+   * given once the wallet picks up the offer. Use the credentialConfigurationId
+   * values of the definition in `credentials`.
+   */
   const issueDeferred = useCallback(
-    async (request: StartDeferredRequest, claims: UpdateCredentialHistoryPayload) => {
-      deferredClaimsRef.current = claims;
-      deferredDoneRef.current = false;
-      try {
-        const { credentialHistory } = await client.issuance.startDeferred(request);
-        if (!credentialHistory?.CredentialExchangeId || !credentialHistory.credentialOffer) {
-          throw new Error("Issuance response missing CredentialExchangeId/credentialOffer");
-        }
-        // OWS requires the offer's credential id back in the completing PUT (else 400 "Id field is missing in credential").
-        const credentialId = credentialHistory.credential?.id as string | undefined;
-        if (credentialId) {
-          deferredClaimsRef.current = {
-            ...claims,
-            credential: { ...claims.credential, id: credentialId },
-          };
-        }
-        start(credentialHistory.CredentialExchangeId, credentialHistory.credentialOffer);
-      } catch (e) {
-        fail(e instanceof Error ? e.message : String(e));
-      }
+    async (payload: Omit<IssueCredentialRequest, "mode" | "credentials">, credentials: IssueCredentialEntry[]) => {
+      await issueAndOpen({ ...payload, mode: "deferred" }, credentials);
     },
-    [client, start, fail],
+    [issueAndOpen],
   );
 
   const reset = useCallback(() => {
     close();
-    deferredClaimsRef.current = null;
-    deferredDoneRef.current = false;
-    setState({ status: "idle", offerUri: null, credentialExchangeId: null, error: null });
+    statusesRef.current = new Map();
+    pendingClaimsRef.current = new Map();
+    setState(EMPTY);
   }, [close]);
 
   return { ...state, issueInTime, issueDeferred, reset };

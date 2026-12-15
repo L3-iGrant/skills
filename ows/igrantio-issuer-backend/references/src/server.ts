@@ -8,12 +8,17 @@ import { webhookReceiver } from "./webhooks";
 import { sseRouter } from "./sse";
 
 /**
- * ISSUER backend - least privilege: the proxy only forwards OWS *credential*
- * endpoints. (Register ISSUER_TOPICS with scripts/register-webhook.ts.)
+ * ISSUER backend - least privilege: the proxy only forwards the issuance
+ * history routes that the issuer frontend calls. (Register ISSUER_TOPICS with
+ * scripts/register-webhook.ts.)
  */
-const ISSUER_PERMITTED_PREFIXES = [
-  "v2/config/digital-wallet/openid/sdjwt/credential/issue",
-  "v2/config/digital-wallet/openid/sdjwt/credential/history",
+const ISSUER_PERMITTED_PATHS: Array<string | RegExp> = [
+  // POST: issue a credential (one offer, one issuance history for each
+  // credential configuration). GET: the list of the issuance history.
+  /^v4\/config\/ows\/issuer\/issuance-history$/,
+  // GET and DELETE one issuance history, and PUT the claims of a deferred one
+  // ({credentialExchangeId}/claims).
+  /^v4\/config\/ows\/issuer\/issuance-history\/[^/]+(\/claims)?$/,
 ];
 
 const app = express();
@@ -31,9 +36,9 @@ app.use(
 
 app.get("/healthz", (_req, res) => res.json({ ok: true, role: "issuer" }));
 
-app.use(config.proxyPrefix, proxyRouter(tenants, ISSUER_PERMITTED_PREFIXES));
+app.use(config.proxyPrefix, proxyRouter(tenants, ISSUER_PERMITTED_PATHS));
 app.use("/webhook", webhookReceiver(store)); // POST /webhook
-app.use("/webhook", sseRouter(store)); // GET /webhook/sse/:id, DELETE /webhook/:id
+app.use("/webhook", sseRouter(store)); // GET /webhook/sse/:ids, DELETE /webhook/:id
 
 setInterval(() => store.cleanup(config.eventTtlMs), 60_000);
 

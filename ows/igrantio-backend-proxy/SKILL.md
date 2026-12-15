@@ -6,7 +6,7 @@ metadata:
   categories: [backend, education]
   provider: iGrant.io
   keywords: EUDIW, EUBW, eIDAS2, EUDI Wallet, OpenID4VCI, OpenID4VP, reverse proxy, multi-tenant, API key security
-  version: 2026.09.01
+  version: 2026.11.02
   api: https://docs.igrant.io/docs/developer-apis
   auth: OWS API key held server-side; injected per request. Browser sends no key.
   requires-skills: igrantio-ows-overview
@@ -24,10 +24,9 @@ Compose it into an issuer or verifier backend (see `igrantio-issuer-backend` /
 - An **iGrant.io Organisation Wallet Suite (OWS) API key**. Get it from
   [support@igrant.io](mailto:support@igrant.io). Keep it on the server, in
   an environment variable or a secret manager. The browser never sees it.
-- The **OWS environment** the key belongs to. The default is **demo**
-  (`https://demo-api.igrant.io`). Use **staging**
-  (`https://staging-api.igrant.io`) only when the integrator asks for it.
-  A key works only in its own environment.
+- The **environment** the key belongs to: demo (`https://demo-api.igrant.io`,
+  the default), staging (`https://staging-api.igrant.io`) or production
+  (`https://api.igrant.io`). A key works only in its own environment.
 
 ## Ask the integrator first
 Ask one question at a time. Wait for the answer. Give the recommended
@@ -35,7 +34,7 @@ default with each question. Look up facts in the project (framework,
 environment variables, an existing backend) instead of asking for them.
 Record the answers before you write code.
 
-1. **Environment** - demo or staging? _Default demo
+1. **Environment** - demo, staging or production? _Default demo
    (`https://demo-api.igrant.io`); a switch later is a configuration
    change._
 2. **API key** - do you have the OWS API key for that environment? If not,
@@ -50,11 +49,14 @@ Record the answers before you write code.
 5. **Role** - which allow-list: issuer, verifier or holder paths?
 
 ## What it does
-`GET|POST|PUT|DELETE ${proxyPrefix}/{tenant}/{owsPath...}`:
+`GET|POST|PUT|PATCH|DELETE ${proxyPrefix}/{tenant}/{owsPath...}`:
 1. resolves `{tenant}` → OWS API key via a **TenantStore** (env or pluggable),
 2. rejects any path not on the caller-supplied allow-list (least privilege, 404) -
-   a string rule matches as a path prefix, a RegExp rule against the whole path,
-3. sets `Authorization: ApiKey <key>` and forwards to OWS,
+   a string rule matches as a path prefix, a RegExp rule against the whole path;
+   a path with a `.` or `..` segment (also percent-encoded) is always refused,
+3. sets `Authorization: ApiKey <key>` and forwards to the API host of the
+   environment (demo `https://demo-api.igrant.io`, staging
+   `https://staging-api.igrant.io`, production `https://api.igrant.io`),
 4. streams the response back, stripping hop-by-hop headers.
 
 The browser targets `${proxyPrefix}/{tenant}` as its base URL with **no** key.
@@ -63,7 +65,8 @@ The browser targets `${proxyPrefix}/{tenant}` as its base URL with **no** key.
 [`./references`](./references):
 - `proxy.ts` - `proxyRouter(store, permittedPrefixes)` Express router.
 - `tenants.ts` - `TenantStore` interface + `EnvTenantStore` / `MapTenantStore`.
-- `config.ts` - OWS base URL (OWS_ENV demo|staging, default demo) + timeout.
+- `config.ts` - the API host of the environment (`OWS_ENV` demo|staging|production,
+  default demo; an unknown value stops the start) + timeout.
 
 ## Usage
 ```ts
@@ -72,9 +75,9 @@ import { proxyRouter } from "./proxy";
 import { EnvTenantStore } from "./tenants";
 import { config } from "./config";
 
-const ISSUER = [
-  "v2/config/digital-wallet/openid/sdjwt/credential/issue",
-  "v2/config/digital-wallet/openid/sdjwt/credential/history",
+const ISSUER: Array<string | RegExp> = [
+  /^v4\/config\/ows\/issuer\/issuance-history$/,
+  /^v4\/config\/ows\/issuer\/issuance-history\/[^/]+(\/claims)?$/,
 ];
 app.use(config.proxyPrefix, proxyRouter(new EnvTenantStore(), ISSUER));
 ```
@@ -86,10 +89,11 @@ app.use(config.proxyPrefix, proxyRouter(new EnvTenantStore(), ISSUER));
 
 ## Clean-code notes
 - The allow-list is a parameter, so issuer/verifier/holder scope the proxy to
-  just their endpoints (least privilege) with one array; RegExp rules let the
-  holder share the `sdjwt/credential` namespace with the issuer without
-  exposing `credential/issue`.
-- OWS base URL lives only in `config.ts`; the proxy is transport, not policy.
+  just their endpoints (least privilege) with one array. Each role has its own
+  path segment (`/v4/config/ows/issuer/...`, `/holder/...`, `/verifier/...`);
+  RegExp rules also keep sub-resources such as `/revocation` out of a
+  browser-facing backend.
+- The API host lives only in `config.ts`; the proxy is transport, not policy.
 
 ## Validation / done criteria
 - A request to a non-allow-listed path returns 404; the tenant key never appears

@@ -6,7 +6,7 @@ metadata:
   categories: [dcql-query]
   provider: iGrant.io
   keywords: DCQL, Student ID, VerifiableStudentID, eu.europa.ec.eudi.studentid.1, eduPerson, SCHAC, schacHomeOrganization, eduPersonScopedAffiliation, student status, presentation definition, OpenID4VP, mso_mdoc, SD-JWT VC, jwt_vc_json, EUDIW
-  version: 2026.09.01
+  version: 2026.11.02
   source-doc: https://github.com/decentralised-dataexchange/verifiable-data-registry/tree/main/presentationDefinitions/dcqlQuery/studentId
   registry-version: 2025.7.1
   requires-skills: igrantio-api-verifier
@@ -39,10 +39,11 @@ not need them.
 - An **iGrant.io Organisation Wallet Suite (OWS) API key**. Get it from
   [support@igrant.io](mailto:support@igrant.io). Keep it on the server, in
   an environment variable or a secret manager. The browser never sees it.
-- The **OWS environment** the key belongs to. The default is **demo**
-  (`https://demo-api.igrant.io`). Use **staging**
-  (`https://staging-api.igrant.io`) only when the integrator asks for it.
-  A key works only in its own environment.
+- The **environment** the key belongs to: demo (`https://demo-api.igrant.io`,
+  the default), staging (`https://staging-api.igrant.io`) or production
+  (`https://api.igrant.io`). A key works only in its own environment.
+- A **signing key** with an X.509 certificate chain in Key Management (see
+  `igrantio-api-key-management`). Every signed request needs one.
 
 ## Ask the integrator first
 Ask one question at a time. Wait for the answer. Give the recommended
@@ -50,7 +51,7 @@ default with each question. Look up facts in the project (framework,
 environment variables, an existing backend) instead of asking for them.
 Record the answers before you write code.
 
-1. **Environment** - demo or staging? _Default demo
+1. **Environment** - demo, staging or production? _Default demo
    (`https://demo-api.igrant.io`); a switch later is a configuration
    change._
 2. **API key** - do you have the OWS API key for that environment? If not,
@@ -62,9 +63,14 @@ Record the answers before you write code.
 5. **Channel** - cross-device QR, same-device Digital Credentials API, or
    both? _Recommend QR first; `igrantio-dcapi-android` and
    `igrantio-dcapi-ios` cover the DC API._
-6. **Trusted authorities** - accept any issuer, or only issuers on a trust
-   list?
-7. **Trust list** - is your Wallet-Relying Party Access Certificate (WRPAC)
+6. **Trusted issuers** - accept any issuer, or only the issuers of a trust
+   source of the organisation? _Default any issuer: no check runs. For live
+   use, set `requiresTrustedCredentialSigner` in `credentialQueryOptions` (see
+   `igrantio-api-verifier`)._
+7. **Signing key** - which key of Key Management signs the requests? _It must
+   be an active key of the organisation with a certificate chain. The verifier
+   signs with no other key._
+8. **Trust list** - is your Wallet-Relying Party Access Certificate (WRPAC)
    registered in the trust list? If not, contact
    [support@igrant.io](mailto:support@igrant.io) and follow
    <https://docs.igrant.io/docs/trust-relying-party-registration/>. Until then
@@ -81,16 +87,15 @@ Record the answers before you write code.
 | `dc+sd-jwt` vct | `VerifiableStudentID` |
 | `jwt_vc_json` type | `VerifiableStudentIDJWT` |
 | `mso_mdoc` doctype | `eu.europa.ec.eudi.studentid.1` |
-| `mso_mdoc` namespace | `eu.europa.ec.eudi` |
+| `mso_mdoc` namespace | `eu.europa.ec.eudi.studentid.1` |
 
 The credential type is **not** the same in the three formats. The SD-JWT VC
 uses `VerifiableStudentID`, the JWT VC uses `VerifiableStudentIDJWT`, and the
 mDoc uses `eu.europa.ec.eudi.studentid.1`. Take the value that matches the
 format of your query.
 
-Note also that the mDoc namespace is `eu.europa.ec.eudi` and not
-`eu.europa.ec.eudi.studentid.1`. The namespace and the doctype are different
-here.
+The mDoc namespace is the same value as the doctype,
+`eu.europa.ec.eudi.studentid.1`.
 
 ## Claims
 
@@ -151,21 +156,21 @@ The registry file is `2025.7.1/mso_mdoc.schema.v1.json`. This is the form for
 ```json
 {
   "claims": [
-    { "path": ["eu.europa.ec.eudi", "identifier"] },
-    { "path": ["eu.europa.ec.eudi", "schacPersonalUniqueCode"] },
-    { "path": ["eu.europa.ec.eudi", "schacPersonalUniqueID"] },
-    { "path": ["eu.europa.ec.eudi", "schacHomeOrganization"] },
-    { "path": ["eu.europa.ec.eudi", "familyName"] },
-    { "path": ["eu.europa.ec.eudi", "firstName"] },
-    { "path": ["eu.europa.ec.eudi", "displayName"] },
-    { "path": ["eu.europa.ec.eudi", "dateOfBirth"] },
-    { "path": ["eu.europa.ec.eudi", "commonName"] },
-    { "path": ["eu.europa.ec.eudi", "mail"] },
-    { "path": ["eu.europa.ec.eudi", "eduPersonPrincipalName"] },
-    { "path": ["eu.europa.ec.eudi", "eduPersonPrimaryAffiliation"] },
-    { "path": ["eu.europa.ec.eudi", "eduPersonAffiliation"] },
-    { "path": ["eu.europa.ec.eudi", "eduPersonScopedAffiliation"] },
-    { "path": ["eu.europa.ec.eudi", "eduPersonAssurance"] }
+    { "path": ["eu.europa.ec.eudi.studentid.1", "identifier"] },
+    { "path": ["eu.europa.ec.eudi.studentid.1", "schacPersonalUniqueCode"] },
+    { "path": ["eu.europa.ec.eudi.studentid.1", "schacPersonalUniqueID"] },
+    { "path": ["eu.europa.ec.eudi.studentid.1", "schacHomeOrganization"] },
+    { "path": ["eu.europa.ec.eudi.studentid.1", "familyName"] },
+    { "path": ["eu.europa.ec.eudi.studentid.1", "firstName"] },
+    { "path": ["eu.europa.ec.eudi.studentid.1", "displayName"] },
+    { "path": ["eu.europa.ec.eudi.studentid.1", "dateOfBirth"] },
+    { "path": ["eu.europa.ec.eudi.studentid.1", "commonName"] },
+    { "path": ["eu.europa.ec.eudi.studentid.1", "mail"] },
+    { "path": ["eu.europa.ec.eudi.studentid.1", "eduPersonPrincipalName"] },
+    { "path": ["eu.europa.ec.eudi.studentid.1", "eduPersonPrimaryAffiliation"] },
+    { "path": ["eu.europa.ec.eudi.studentid.1", "eduPersonAffiliation"] },
+    { "path": ["eu.europa.ec.eudi.studentid.1", "eduPersonScopedAffiliation"] },
+    { "path": ["eu.europa.ec.eudi.studentid.1", "eduPersonAssurance"] }
   ]
 }
 ```
@@ -184,14 +189,15 @@ path changes.
   first element is always `credentialSubject`.
 - For `mso_mdoc`, **the first element is the namespace and the second element
   is the data element identifier**. Here the namespace is
-  `eu.europa.ec.eudi`. An mDoc path always holds exactly two elements.
+  `eu.europa.ec.eudi.studentid.1`. An mDoc path always holds exactly two
+  elements.
 
 ## Use with the iGrant.io API
 Store the query as a presentation definition, then send the verification
 request.
 
 **Step 1.** Create the presentation definition with
-`POST /v2/config/digital-wallet/openid/sdjwt/presentation-definition`.
+`POST /v4/config/ows/verifier/presentation-definitions`.
 Put one entry in `dcqlQuery.credentials`. Give it an `id`, the `format`, the
 `meta` that the format allows, and the `claims` that you need. Set `version`
 to `version_01`.
@@ -202,6 +208,8 @@ to `version_01`.
 {
   "label": "Student discount check",
   "version": "version_01",
+  "cryptographicKeyFormat": "x509",
+  "cryptographicKeyIdentifier": "<KEY_ID_WITH_CERTIFICATE_CHAIN>",
   "responseType": "vp_token",
   "responseMode": "direct_post",
   "dcqlQuery": {
@@ -220,6 +228,12 @@ to `version_01`.
 }
 ```
 
+`cryptographicKeyIdentifier` names the key that signs the request. It must be
+an active key of the organisation with an X.509 certificate chain
+(`igrantio-api-key-management`). A create without it gets HTTP 400: the
+verifier signs with no default key. `cryptographicKeyFormat` is `x509`, the
+only format, and `clientIdScheme` defaults to `x509_hash`.
+
 `jwt_vc_json` takes `type_values` only. The value is an array of type sets,
 so it is an array of arrays:
 `{ "type_values": [["VerifiableStudentIDJWT"]] }`.
@@ -232,27 +246,38 @@ so it is an array of arrays:
   "format": "mso_mdoc",
   "meta": { "doctype_value": "eu.europa.ec.eudi.studentid.1" },
   "claims": [
-    { "path": ["eu.europa.ec.eudi", "schacHomeOrganization"] },
-    { "path": ["eu.europa.ec.eudi", "eduPersonScopedAffiliation"] }
+    { "path": ["eu.europa.ec.eudi.studentid.1", "schacHomeOrganization"] },
+    { "path": ["eu.europa.ec.eudi.studentid.1", "eduPersonScopedAffiliation"] }
   ]
 }
 ```
 
 To accept a Student ID in more than one format, put one entry per format in
-`credentials`, and join them with a `credential_sets` option that lists the
-identifiers.
+`credentials`, each with its own `id`, and add a `credential_sets` entry with
+one option per identifier, for example
+`"options": [["student-id-sdjwt"], ["student-id-mdoc"]]`. Any one option then
+satisfies the request. An option that lists every identifier asks for every
+format.
 
 To accept only the students of named institutions, add a `values` array to
 the claim. For example, a `values` array on `schacHomeOrganization` limits
 the accepted schools.
 
-**Step 2.** Send the request with the V3 send operation,
-`POST /v3/config/digital-wallet/openid/sdjwt/verification/send`. Send the
-`presentationDefinitionId` of the record from step 1. Read `vpTokenQrCode`
-for the deep link and `presentationExchangeId` for the correlation id.
+**Step 2.** Send the request with the send operation,
+`POST /v4/config/ows/verifier/verifications`. Send the
+`presentationDefinitionId` of the record from step 1. The answer is
+`{"verificationHistory": {...}}`. Read `requestUrl` for the QR code or the deep
+link, and `presentationExchangeId` for the correlation id. When the wallet has
+answered, read the verification with
+`GET /v4/config/ows/verifier/verifications/{verificationId}`, where
+`{verificationId}` is the `presentationExchangeId`. `isVerified` is `true`
+when every check passed, and `presentation` holds the disclosed claims.
 
-`label` must hold 3 to 100 characters. The server refuses the labels that
-extensions reserve, for example `Age Verification`.
+`label` has 3 to 100 characters and is unique in the organisation: a second
+create with the same label gets HTTP 400. Before you run the sample again,
+change the label, or reuse the `presentationDefinitionId` of the first run.
+The server also refuses the labels that extensions reserve, for example `Age
+Verification`.
 
 For the full operation reference, the transport fields and the response
 shape, read the `igrantio-api-verifier` skill. For a Student ID inside a

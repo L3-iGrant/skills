@@ -6,7 +6,7 @@ metadata:
   categories: [dcql-query]
   provider: iGrant.io
   keywords: DCQL, Photo ID, photoid, eu.europa.ec.eudi.photoid.1, ISO 23220, DTC, digital travel credential, presentation definition, OpenID4VP, mso_mdoc, SD-JWT VC, jwt_vc_json, EUDIW, eIDAS2
-  version: 2026.09.01
+  version: 2026.11.02
   source-doc: https://github.com/decentralised-dataexchange/verifiable-data-registry/tree/main/presentationDefinitions/dcqlQuery/photoId
   registry-version: 2025.7.1
   requires-skills: igrantio-api-verifier
@@ -37,10 +37,11 @@ screen of the wallet readable.
 - An **iGrant.io Organisation Wallet Suite (OWS) API key**. Get it from
   [support@igrant.io](mailto:support@igrant.io). Keep it on the server, in
   an environment variable or a secret manager. The browser never sees it.
-- The **OWS environment** the key belongs to. The default is **demo**
-  (`https://demo-api.igrant.io`). Use **staging**
-  (`https://staging-api.igrant.io`) only when the integrator asks for it.
-  A key works only in its own environment.
+- The **environment** the key belongs to: demo (`https://demo-api.igrant.io`,
+  the default), staging (`https://staging-api.igrant.io`) or production
+  (`https://api.igrant.io`). A key works only in its own environment.
+- A **signing key** with an X.509 certificate chain in Key Management (see
+  `igrantio-api-key-management`). Every signed request needs one.
 
 ## Ask the integrator first
 Ask one question at a time. Wait for the answer. Give the recommended
@@ -48,7 +49,7 @@ default with each question. Look up facts in the project (framework,
 environment variables, an existing backend) instead of asking for them.
 Record the answers before you write code.
 
-1. **Environment** - demo or staging? _Default demo
+1. **Environment** - demo, staging or production? _Default demo
    (`https://demo-api.igrant.io`); a switch later is a configuration
    change._
 2. **API key** - do you have the OWS API key for that environment? If not,
@@ -60,9 +61,14 @@ Record the answers before you write code.
 5. **Channel** - cross-device QR, same-device Digital Credentials API, or
    both? _Recommend QR first; `igrantio-dcapi-android` and
    `igrantio-dcapi-ios` cover the DC API._
-6. **Trusted authorities** - accept any issuer, or only issuers on a trust
-   list?
-7. **Trust list** - is your Wallet-Relying Party Access Certificate (WRPAC)
+6. **Trusted issuers** - accept any issuer, or only the issuers of a trust
+   source of the organisation? _Default any issuer: no check runs. For live
+   use, set `requiresTrustedCredentialSigner` in `credentialQueryOptions` (see
+   `igrantio-api-verifier`)._
+7. **Signing key** - which key of Key Management signs the requests? _It must
+   be an active key of the organisation with a certificate chain. The verifier
+   signs with no other key._
+8. **Trust list** - is your Wallet-Relying Party Access Certificate (WRPAC)
    registered in the trust list? If not, contact
    [support@igrant.io](mailto:support@igrant.io) and follow
    <https://docs.igrant.io/docs/trust-relying-party-registration/>. Until then
@@ -78,7 +84,7 @@ Record the answers before you write code.
 | Credential type | `eu.europa.ec.eudi.photoid.1` |
 | Formats | `dc+sd-jwt`, `jwt_vc_json`, `mso_mdoc` |
 | `mso_mdoc` doctype | `eu.europa.ec.eudi.photoid.1` |
-| `mso_mdoc` namespace | `eu.europa.ec.eudi` |
+| `mso_mdoc` namespace | `eu.europa.ec.eudi.photoid.1` |
 | `dc+sd-jwt` vct | `eu.europa.ec.eudi.photoid.1` |
 | `jwt_vc_json` type | `eu.europa.ec.eudi.photoid.1` |
 
@@ -209,9 +215,9 @@ The registry file is `2025.7.1/mso_mdoc.schema.v1.json`. This is the form for
 ```json
 {
   "claims": [
-    { "path": ["eu.europa.ec.eudi", "dtc"] },
-    { "path": ["eu.europa.ec.eudi", "iso23220"] },
-    { "path": ["eu.europa.ec.eudi", "photoid"] }
+    { "path": ["eu.europa.ec.eudi.photoid.1", "dtc"] },
+    { "path": ["eu.europa.ec.eudi.photoid.1", "iso23220"] },
+    { "path": ["eu.europa.ec.eudi.photoid.1", "photoid"] }
   ]
 }
 ```
@@ -234,15 +240,15 @@ same three claims in an older shape, with a `namespace` key and a
   first element is always `credentialSubject`.
 - For `mso_mdoc`, **the first element is the namespace and the second element
   is the data element identifier**. Here the namespace is
-  `eu.europa.ec.eudi` for all three claims. An mDoc path always holds exactly
-  two elements.
+  `eu.europa.ec.eudi.photoid.1`, the same value as the doctype, for all three
+  claims. An mDoc path always holds exactly two elements.
 
 ## Use with the iGrant.io API
 Store the query as a presentation definition, then send the verification
 request.
 
 **Step 1.** Create the presentation definition with
-`POST /v2/config/digital-wallet/openid/sdjwt/presentation-definition`.
+`POST /v4/config/ows/verifier/presentation-definitions`.
 Put one entry in `dcqlQuery.credentials`. Give it an `id`, the `format`, the
 `meta` that the format allows, and the `claims` that you need. Set `version`
 to `version_01`.
@@ -253,6 +259,8 @@ to `version_01`.
 {
   "label": "Photo ID check",
   "version": "version_01",
+  "cryptographicKeyFormat": "x509",
+  "cryptographicKeyIdentifier": "<KEY_ID_WITH_CERTIFICATE_CHAIN>",
   "responseType": "vp_token",
   "responseMode": "direct_post",
   "dcqlQuery": {
@@ -262,13 +270,19 @@ to `version_01`.
         "format": "mso_mdoc",
         "meta": { "doctype_value": "eu.europa.ec.eudi.photoid.1" },
         "claims": [
-          { "path": ["eu.europa.ec.eudi", "iso23220"] }
+          { "path": ["eu.europa.ec.eudi.photoid.1", "iso23220"] }
         ]
       }
     ]
   }
 }
 ```
+
+`cryptographicKeyIdentifier` names the key that signs the request. It must be
+an active key of the organisation with an X.509 certificate chain
+(`igrantio-api-key-management`). A create without it gets HTTP 400: the
+verifier signs with no default key. `cryptographicKeyFormat` is `x509`, the
+only format, and `clientIdScheme` defaults to `x509_hash`.
 
 `dc+sd-jwt` takes `vct_values` instead:
 
@@ -288,13 +302,21 @@ to `version_01`.
 `jwt_vc_json` takes `type_values` only. The value is an array of type sets,
 so it is an array of arrays: `{ "type_values": [["eu.europa.ec.eudi.photoid.1"]] }`.
 
-**Step 2.** Send the request with the V3 send operation,
-`POST /v3/config/digital-wallet/openid/sdjwt/verification/send`. Send the
-`presentationDefinitionId` of the record from step 1. Read `vpTokenQrCode`
-for the deep link and `presentationExchangeId` for the correlation id.
+**Step 2.** Send the request with the send operation,
+`POST /v4/config/ows/verifier/verifications`. Send the
+`presentationDefinitionId` of the record from step 1. The answer is
+`{"verificationHistory": {...}}`. Read `requestUrl` for the QR code or the deep
+link, and `presentationExchangeId` for the correlation id. When the wallet has
+answered, read the verification with
+`GET /v4/config/ows/verifier/verifications/{verificationId}`, where
+`{verificationId}` is the `presentationExchangeId`. `isVerified` is `true`
+when every check passed, and `presentation` holds the disclosed claims.
 
-`label` must hold 3 to 100 characters. The server refuses the labels that
-extensions reserve, for example `Age Verification`.
+`label` has 3 to 100 characters and is unique in the organisation: a second
+create with the same label gets HTTP 400. Before you run the sample again,
+change the label, or reuse the `presentationDefinitionId` of the first run.
+The server also refuses the labels that extensions reserve, for example `Age
+Verification`.
 
 For the full operation reference, the transport fields and the response
 shape, read the `igrantio-api-verifier` skill.
