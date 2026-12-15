@@ -546,7 +546,14 @@ The members to read:
   binding, the validity and revocation of each credential, the match with
   the DCQL query, the transaction data, and the trust rule of each query.
 - `presentation` - the decoded credentials, with only the claims that the
-  request asked for. `null` until the wallet answers.
+  request asked for. `null` until the wallet answers. Each item has
+  `credentialQueryId`: the `id` of its DCQL credential query, the key of its
+  `presentationValidity` entry. An mdoc item (`iso18013_7_annex_c`,
+  `iso18013_5`) has the asked data elements of one document by namespace,
+  for example
+  `{"org.iso.18013.5.1": {"family_name": "Doe", "age_over_18": true}, "credentialQueryId": "mdl"}`.
+  When no credential query asks for the docType, `credentialQueryId` is the
+  docType. An older record can have no `credentialQueryId`.
 - `vpToken` - the VP Token as the verifier keeps it. `null` until the wallet
   answers.
 - `presentationValidity` - the result of the checks of each credential (see
