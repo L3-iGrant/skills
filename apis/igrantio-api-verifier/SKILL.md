@@ -258,9 +258,11 @@ definition names. A request uses the key in these cases:
 - A signed DC API request, whatever the prefix.
 - `iso18013_7_annex_c` with `dcApiRequestType` `signed`.
 - `iso18013_5`, always: the key signs the reader authentication of each
-  request. Use a key for the mdoc reader use (`purpose` `annex-c-reader` of
-  the key list): a certificate of the `mdoc-reader` preset (extended key usage
-  `1.0.18013.5.1.6`) or a WRPAC.
+  request. The save needs an `x509` key with a certificate chain. The key is
+  for the mdoc reader use, as for Annex C (`purpose` `annex-c-reader` of the
+  key list): a certificate of the `mdoc-reader` preset (extended key usage
+  `1.0.18013.5.1.6`) or a WRPAC. For another certificate, `signingKeyWarnings`
+  of the answer gives a warning; the save is not refused.
 
 Then `cryptographicKeyIdentifier` is mandatory. The key must be an active key
 of the organisation with a certificate chain. Without it, the save gives
@@ -393,8 +395,9 @@ relays bytes that it cannot read.
 The definition needs `responseType` `device_response` and the credential query
 rules of Annex C (only `mso_mdoc`). Reader authentication is always on:
 `cryptographicKeyFormat` `x509` and a `cryptographicKeyIdentifier` (an active
-key with a certificate chain, for the `annex-c-reader` use). The key is
-mandatory. `cryptographicKeyTrustAnchor` and `credentialQueryOptions` are
+key with a certificate chain, for the `annex-c-reader` use;
+`signingKeyWarnings` reports a certificate that does not fit this use). The
+key is mandatory. `cryptographicKeyTrustAnchor` and `credentialQueryOptions` are
 allowed. These members are refused: `clientIdScheme`, `responseMode`,
 `dcApiRequestType`, `expectedOrigins`, `encryptedResponseEncValuesSupported`,
 `directPostRedirectUri`, `transactionDataDefinitionType`,
@@ -479,7 +482,7 @@ template from that definition. A missing, too short or unknown id gives HTTP
 | `transactionData` | Mandatory when the definition has a `transactionDataDefinitionType`, and refused when it has none. It must follow the JSON Schema of that type. |
 | `nonce` | The server makes a random one when you send no value. |
 | `urlPrefix` | The start of `requestUrl` before `?`, for example the universal link of a wallet app. Default `openid4vp://`. |
-| `individualId` / `mapperId` | Also send the request as a push notification to the device of that individual. Do not send both. |
+| `individualId` / `mapperId` | Also send the request as a push notification to the device of that individual (not for `iso18013_5`). Do not send both. |
 | `hasSignatureStamp` / `signatureCoordinate` | For a document signing request (`qes_data`): a visible signature stamp, and its place as exactly four integers `[x1, y1, x2, y2]` in points. |
 | `dataAgreement` | Terms that the holder sees with the request (not in a DC API request). |
 | `deviceEngagement` | `iso18013_5` only, and mandatory there. The DeviceEngagement CBOR bytes exactly as the reader received them, base64url without padding, at most 10924 characters (8 KiB of CBOR): the text after `mdoc:` of the QR code, or the device engagement of the NFC handover. Do not wrap them in tag 24. |
@@ -494,7 +497,9 @@ own bytes. For another version, the two fields are refused (HTTP 400,
 for an in-person verification (presentation definition version iso18013_5)`),
 and the other fields are refused (`An in-person verification (presentation
 definition version iso18013_5) does not use <members>: remove them`), except
-`individualId` and `mapperId`, which link the record to the individual.
+`individualId` and `mapperId`, which only link the record to the individual:
+an in-person send sends no push notification. The individual must exist, but
+its push notification token is not checked (no HTTP 500 for a missing token).
 `null`, `false` and an empty value count as not sent. A DeviceEngagement or a
 Handover that is not valid, a cipher suite or a curve that is not supported,
 and a signing key without a certificate chain also give HTTP 400.
