@@ -193,12 +193,13 @@ create, list or delete operation and the path has no identifier.
 ### Verifier configuration
 Both operations answer `{"globalConfiguration": {...}}` with `id`,
 `verifierGlobalConfigurationId`, `openIdOrganisationId`, `createdAt`,
-`updatedAt` and the two settings:
+`updatedAt` and these settings:
 
 | Field | Values | Note |
 | --- | --- | --- |
 | `isCredentialEncryptionEnabled` | boolean | Default `false`. Set it to `true` before you create a presentation definition with `direct_post.jwt`. `dc_api.jwt` does not need it. `null` is refused. |
 | `presentationRequestLifetimeSeconds` | 3600 to 31536000 | The lifetime of a request (its `exp`). `null` sets the default back (3600; the answer then shows `0`). |
+| `definitionDefaults.retainClaimsAfterPresentation` | boolean | Default `true`. The Data Retention of a new presentation definition whose create request does not send `retainClaimsAfterPresentation`. A change does not change the presentation definitions that exist. `null` (also `"definitionDefaults": null`) puts `true` back. Another JSON type gets HTTP 400 (`definitionDefaults.retainClaimsAfterPresentation: invalid type`). A sandbox organisation has its own verifier configuration. |
 
 The `PATCH` body is partial: a field that you leave out keeps its stored
 value. A change applies to the requests that you send after it.
@@ -242,6 +243,7 @@ Transport fields:
 | `hasVerifierDisplayMetadata` | boolean | Default `true`: `client_metadata` has the display metadata of the verifier (name, logo, description). `false`: only the members of OpenID4VP 1.0 section 5.1. |
 | `transactionDataDefinitionType` | `payment_data`, `payment`, `login_risk_transaction`, `login_risk_transaction_non_ts12`, `account_access`, `emandate`, `data_agreement_record`, `data_disclosure_agreement_record`, `qes_data` | The transaction data template. Mandatory when the query asks for a Payment Wallet Attestation (`payment_data`), a QESAC (`qes_data`) or an SCA attestation (`payment`, `login_risk_transaction`, `account_access`, `emandate`); the query can hold only one such credential. Refused with a PID query. |
 | `transactionDataCredentialIds` | array of strings | The `dc+sd-jwt` credential query ids that the transaction data binds to. Each must be an `id` in `dcqlQuery.credentials`. Leave it out to bind every `dc+sd-jwt` query. |
+| `retainClaimsAfterPresentation` | boolean | Data Retention, set only on create; an update can send only the stored value. `false`: the verifier checks each response but never stores the presented data (`vpToken`, `presentation` and `holder` of the verification record); the record keeps its status, `isVerified` and `presentationValidity`, and cannot be revalidated. Not sent or `null`: the organisation default, `definitionDefaults.retainClaimsAfterPresentation` of the verifier configuration (`true` if not changed). `false` with `transactionDataDefinitionType` gets HTTP 400 (`presentation_definition.transaction_data_needs_retained_claims`). When `false` comes from the organisation default, the error names it (`presentation_definition.default_retention_needs_retained_claims`, `transactionDataDefinitionType <template> needs the presented data, but the organisation default definitionDefaults.retainClaimsAfterPresentation of the verifier configuration is false. Send retainClaimsAfterPresentation true in the presentation definition`): send `retainClaimsAfterPresentation: true`. A system-managed definition always keeps the data. |
 | `credentialQueryOptions` | object | The trust rule of each credential query (see below). |
 | `listedClaims` | object | Only for the dashboard builder. You do not need it with the API. |
 
