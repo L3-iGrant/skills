@@ -301,7 +301,7 @@ GET {base}/v4/config/ows/verifier/verifications/{verificationId}
 | Field | Meaning |
 | --- | --- |
 | `isVerified` | **boolean - the accept/reject decision.** `true` when every check passed: the signatures, the holder binding, the validity and revocation of each credential, the match with the DCQL query, the transaction data, and the trust rule of each credential query. |
-| `presentation` | `object[]` - the **decoded credentials**, with only the claims that the request asked for (`presentation[0]` = the first credential). `null` until the wallet answers. |
+| `presentation` | `object[]` - the **decoded credentials**, with only the claims that the request asked for (`presentation[0]` = the first credential). Each item has `credentialQueryId`, the DCQL credential query id (the key of its `presentationValidity` entry); an mdoc item has its data elements by namespace. `null` until the wallet answers. |
 | `vpToken` | `string[]` - the VP Token as the verifier keeps it. `null` until the wallet answers. |
 | `presentationValidity` | `[{ "validatedAt": ..., "<credential query id>": { "isVerified", "isExpired", "isRevoked", "noMissingData", "errors", "credentialSignerTrustedListCheck", ... } }]` - the checks of each credential, with the trusted list check of its issuer (`credentialSignerTrustedListCheck.result`: `trusted`, `not_trusted`, `not_found`, `not_applicable` or `error`). |
 | `status` | `request_sent` \| `request_received` \| `presentation_acked`. A wallet error response (for example the holder declined) also ends in `presentation_acked`, with `isVerified` `false`. |
