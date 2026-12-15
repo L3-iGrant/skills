@@ -6,7 +6,7 @@ metadata:
   categories: [ows-api, education]
   provider: iGrant.io
   keywords: OpenID4VCI, credential definition, credential configuration, credential category, issuance history, credential exchange id, issued credential, claim path pointer, SD-JWT VC, mso_mdoc, jwt_vc_json, X.509 signing key, revocation, status list, deferred issuance, pre-authorised code, transaction code, issuer configuration, statistics, external OpenID provider, EUDIW, EUBW, eIDAS2
-  version: 2026.11.02
+  version: 2026.12.01
   source-doc: https://docs.igrant.io/docs/developer-apis/
   protocols: OpenID4VCI-1.0, SD-JWT-VC, W3C-VC-2.0, mso_mdoc, Token-Status-List, JSON-Merge-Patch
   auth: Organisation Wallet Suite API key (Authorization "ApiKey <YOUR_API_KEY>")
@@ -216,7 +216,7 @@ that shows it or uses it:
 | --- | --- | --- |
 | `credentialIssuer` | `metadata` (`signed`, `signingKeyId`, `signingKeyFormat`, `signingKeyTrustAnchor`, `displayExtensions`), `nonce.lifetimeSeconds`, `credentialRequestEncryption` (`required`, `compression`), `credentialResponseEncryption.compression`, `batchIssuance` (`enabled`, `batchSize`), `deferredIssuance.intervalSeconds`, `notificationEndpoint.enabled` | The Credential Issuer Metadata and the credential, deferred credential, nonce and notification endpoints |
 | `authorisationServer` | `dpop` (`enabled`, `required`), the `lifetimeSeconds` of `authorisationRequest`, `authorisationCode`, `preAuthorisedCode`, `accessToken` and `refreshToken` | The Authorization Server Metadata and the authorize, PAR, IAR and token endpoints |
-| `definitionDefaults` | `display`, `cryptographicBindingMethods`, `validitySeconds` | The values that a new credential definition copies. `validitySeconds` also applies to a credential configuration without a validity |
+| `definitionDefaults` | `display`, `cryptographicBindingMethods`, `validitySeconds`, `retainClaimsAfterIssuance` | The values that a new credential definition copies. `validitySeconds` also applies to a credential configuration without a validity. `retainClaimsAfterIssuance` (boolean, default `true`; `null` puts `true` back) is the Data Retention of a new credential definition whose create request does not send it; a change does not change the definitions that exist |
 
 A field shows the value that applies: the stored value, else its default.
 `limits` gives the rule of each numeric field (`min`, `max`, `default`,
@@ -278,6 +278,7 @@ Top-level fields (the settings of the whole definition):
 | `externalOpenidProviderId` | provider id | An external OpenID provider that authenticates the holder in the Authorization Code Flow (see "External OpenID providers"). |
 | `allowsWalletInitiatedIssuance` | boolean | `true`: a wallet can start an issuance without an offer, with a pushed authorisation request that names a scope or a credential configuration id. Default `false`. |
 | `allowsCredentialOfferReuse` | boolean | `true`: one credential offer starts one issuance history for each wallet, until its `issuer_state` expires. Default `false`. |
+| `retainClaimsAfterIssuance` | boolean | Data Retention, set only on create. `false`: the issuer deletes the claims and the signed credentials of an issuance history when the wallet has the credential. Not sent: the organisation default, `definitionDefaults.retainClaimsAfterIssuance` of the issuer configuration (`true` if not changed). `false` with `supportCredentialReissuance` or `allowsCredentialOfferReuse` gets HTTP 400. When `false` comes from the organisation default, the error names it: send `retainClaimsAfterIssuance: true`. |
 | `display` | object | `name`, `locale`, `description`, `backgroundColor`, `textColor`, `logo` (`uri`, `altText`), `backgroundImage.uri`. Without image URIs, the definition and each configuration get the logo and cover image of the organisation. |
 
 The signing key is **not** a top-level field. A top-level
