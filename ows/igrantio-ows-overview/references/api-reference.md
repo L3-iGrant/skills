@@ -172,9 +172,11 @@ only an unsigned `redirect_uri` request. A DC API request does not use it.
 
 An in-person request (presentation definition `version` `iso18013_5`, ISO/IEC
 18013-5) sends `presentationDefinitionId`, `deviceEngagement` and `handover`:
-base64url of the bytes as the reader received them (QR code handover: `9g`).
-The other members are refused, except `individualId` and `mapperId`. See
-`igrantio-api-verifier`.
+base64url without padding of the bytes as the reader received them, at most
+10924 characters each (QR code handover: `9g`). The other members are refused,
+except `individualId` and `mapperId`. The SessionEstablishment for the wallet
+comes back in `requestObject`, and the reader sends the SessionData of the
+wallet to the response operation. See `igrantio-api-verifier`.
 
 **`transactionData`** - the wallet shows it alongside the presentation request
 and signs over it (Strong Customer Authentication). The presentation definition
