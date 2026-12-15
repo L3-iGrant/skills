@@ -364,10 +364,14 @@ export interface SendVerificationRequest {
   dataAgreement?: Record<string, unknown>;
   /**
    * In person (`iso18013_5`) only, and required there: the DeviceEngagement
-   * CBOR bytes exactly as the reader received them, base64url.
+   * CBOR bytes exactly as the reader received them, base64url without
+   * padding, at most 10924 characters.
    */
   deviceEngagement?: string;
-  /** In person only, and required there: the CBOR Handover, base64url (QR code: `9g`). */
+  /**
+   * In person only, and required there: the CBOR Handover, base64url without
+   * padding, at most 10924 characters (QR code: `9g`).
+   */
   handover?: string;
 }
 

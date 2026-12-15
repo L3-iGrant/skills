@@ -258,7 +258,9 @@ definition names. A request uses the key in these cases:
 - A signed DC API request, whatever the prefix.
 - `iso18013_7_annex_c` with `dcApiRequestType` `signed`.
 - `iso18013_5`, always: the key signs the reader authentication of each
-  request.
+  request. Use a key for the mdoc reader use (`purpose` `annex-c-reader` of
+  the key list): a certificate of the `mdoc-reader` preset (extended key usage
+  `1.0.18013.5.1.6`) or a WRPAC.
 
 Then `cryptographicKeyIdentifier` is mandatory. The key must be an active key
 of the organisation with a certificate chain. Without it, the save gives
@@ -391,12 +393,18 @@ relays bytes that it cannot read.
 The definition needs `responseType` `device_response` and the credential query
 rules of Annex C (only `mso_mdoc`). Reader authentication is always on:
 `cryptographicKeyFormat` `x509` and a `cryptographicKeyIdentifier` (an active
-key with a certificate chain). `cryptographicKeyTrustAnchor` and
-`credentialQueryOptions` are allowed. These members are refused:
+key with a certificate chain, for the `annex-c-reader` use). The key is
+mandatory. `cryptographicKeyTrustAnchor` and `credentialQueryOptions` are
+allowed. These members are refused: `clientIdScheme`, `responseMode`,
+`dcApiRequestType`, `expectedOrigins`, `encryptedResponseEncValuesSupported`,
+`directPostRedirectUri`, `transactionDataDefinitionType`,
+`transactionDataCredentialIds`, `scope` and `hasVerifierDisplayMetadata`
+(HTTP 400, `An in-person presentation definition (version iso18013_5) does
+not use <members>: remove them`). `null`, an empty string and an empty array
+count as not sent. An update of an `iso18013_5` definition clears the stored
 `clientIdScheme`, `responseMode`, `dcApiRequestType`, `expectedOrigins`,
-`encryptedResponseEncValuesSupported`, `directPostRedirectUri`,
-`transactionDataDefinitionType`, `transactionDataCredentialIds`, `scope` and
-`hasVerifierDisplayMetadata`.
+`encryptedResponseEncValuesSupported`, `directPostRedirectUri`, `scope` and
+`transactionDataCredentialIds`.
 
 The flow:
 
@@ -413,14 +421,33 @@ The send body after a QR code engagement:
 
 ```json
 {
-  "presentationDefinitionId": "<presentationDefinitionId>",
-  "deviceEngagement": "<the text after mdoc: of the QR code>",
+  "presentationDefinitionId": "7f878ad4-db00-4b73-a914-80532f9b2f25",
+  "deviceEngagement": "owBjMS4wAYIB2BhYS6QBAiABIVgg-7tHOupDj0wKJpgvnXq58mZ0ibp4SZnQVLm5SPy87v0iWCCmKmgkF2CYiK0U57Jm4K9Gj13a8prxOOXAn9WYUc_vDwKBgwIBowD1AfQKUAABAgMEBQYHCAkKCwwNDg8",
   "handover": "9g"
 }
 ```
 
-When the reader cannot finish (time-out, Bluetooth lost), it sends nothing. The
-request keeps `request_sent` and expires as an unanswered request.
+`deviceEngagement` is the text after `mdoc:` of the QR code. The answer
+(shortened):
+
+```json
+{
+  "verificationHistory": {
+    "presentationExchangeId": "8085685f-2ce0-43f9-a5e4-ab16e395cfd6",
+    "requestObject": "omplUmVhZGVyS2V52BhYS6QBAiABIVgg2JWm-K2Y...",
+    "requestUrl": "",
+    "status": "request_sent",
+    "responseType": "device_response",
+    "holder": {"name": "Unknown"},
+    "presentationDefinitionSnapshot": {"version": "iso18013_5"}
+  }
+}
+```
+
+A request takes one response, before it expires. When the reader cannot
+finish (time-out, Bluetooth lost), it sends nothing. The request keeps
+`request_sent` and expires as an unanswered request. Send a new request for a
+new session. An in-person verification cannot be revalidated.
 
 ### Update and delete a presentation definition
 `PUT` takes the fields of create. Send the whole `dcqlQuery` in every update:
@@ -455,14 +482,22 @@ template from that definition. A missing, too short or unknown id gives HTTP
 | `individualId` / `mapperId` | Also send the request as a push notification to the device of that individual. Do not send both. |
 | `hasSignatureStamp` / `signatureCoordinate` | For a document signing request (`qes_data`): a visible signature stamp, and its place as exactly four integers `[x1, y1, x2, y2]` in points. |
 | `dataAgreement` | Terms that the holder sees with the request (not in a DC API request). |
-| `deviceEngagement` | `iso18013_5` only, and mandatory there. The DeviceEngagement CBOR bytes exactly as the reader received them, base64url: the text after `mdoc:` of the QR code, or the device engagement of the NFC handover. Do not wrap them in tag 24. |
-| `handover` | `iso18013_5` only, and mandatory there. The CBOR Handover exactly as the reader received it, base64url. QR code: CBOR `null`, which is `9g`. NFC: the CBOR array of the Handover Select and Handover Request messages as byte strings (`null` for the Handover Request of a static handover). |
+| `deviceEngagement` | `iso18013_5` only, and mandatory there. The DeviceEngagement CBOR bytes exactly as the reader received them, base64url without padding, at most 10924 characters (8 KiB of CBOR): the text after `mdoc:` of the QR code, or the device engagement of the NFC handover. Do not wrap them in tag 24. |
+| `handover` | `iso18013_5` only, and mandatory there. The CBOR Handover exactly as the reader received it, base64url without padding, at most 10924 characters. QR code: CBOR `null`, which is `9g`. NFC: the CBOR array of the Handover Select and Handover Request messages as byte strings (`null` for the Handover Request of a static handover). |
 
 Send `deviceEngagement` and `handover` exactly as the reader received them. Do
 not decode and encode them again: the wallet derives the session keys from its
-own bytes. For another version, the two fields are refused. For `iso18013_5`,
-the other fields are refused, except `individualId` and `mapperId`, which only
-link the record to the individual (no push notification).
+own bytes. For another version, the two fields are refused (HTTP 400,
+`deviceEngagement, handover are only for an in-person verification
+(presentation definition version iso18013_5): remove them`). For
+`iso18013_5`, a missing field gives HTTP 400 (`deviceEngagement is required
+for an in-person verification (presentation definition version iso18013_5)`),
+and the other fields are refused (`An in-person verification (presentation
+definition version iso18013_5) does not use <members>: remove them`), except
+`individualId` and `mapperId`, which link the record to the individual.
+`null`, `false` and an empty value count as not sent. A DeviceEngagement or a
+Handover that is not valid, a cipher suite or a curve that is not supported,
+and a signing key without a certificate chain also give HTTP 400.
 
 For `qes_data`, upload the PDF first and name it in the transaction data:
 `{"qes_data": {"type": "pdf", "external_link": "<fileExternalLink>"}}`.
@@ -491,6 +526,10 @@ The members to read:
 - `requestObject` - the Request Object (a JWT). Empty for the DC API. For
   `iso18013_5`: the SessionEstablishment message, base64url, with the encrypted
   DeviceRequest and its reader authentication.
+- `presentationDefinitionSnapshot.version` - the protocol of the request
+  (`version_01`, `iso18013_7_annex_c` or `iso18013_5`). The verification
+  history has no `version` at the root, and the webhook events have no
+  `version`.
 - `dcApiRequest` and `dcApiProtocol` (`openid4vp-v1-unsigned`,
   `openid4vp-v1-signed` or `org-iso-mdoc`) - only for the DC API.
 - `status` - `request_sent` (no wallet fetched the request), `request_received`
@@ -599,14 +638,32 @@ the validity, the status list, the trust rule and the match with the request.
 A failed check, a decline of the holder (a status only, or no documents) or an
 error status of the wallet is not an HTTP error: the answer has `status`
 `presentation_acked`, `isVerified` `false` and the reason in
-`presentationValidity`. A response to an expired request is refused.
+`presentationValidity`. The answer has `version` `iso18013_5` at the root;
+only this answer has it. Send `response` only: `vp_token` is refused.
+
+The first response deletes the session key of the request, so the exchange
+ends whatever the result. These responses give HTTP 400:
+
+- The request expired (`This in-person verification request expired at
+  <time>. Send a new verification request.`). The record stays
+  `request_sent`.
+- The request already has a response (`This in-person verification already
+  has a response. A request takes one response; send a new verification
+  request.`).
+- The SessionData cannot be read or decrypted (`The SessionData is not valid:
+  <reason>`, or `The data of the SessionData does not decrypt with SKDevice
+  and the first mdoc message counter`). The record becomes
+  `presentation_acked` with `isVerified` `false`.
 
 ### Revalidate a verification
 `POST /v4/config/ows/verifier/verifications/{verificationId}/revalidation`
 has no request body. It checks the credential signatures, the revocation
 status, and the trust rule again, writes the new `presentationValidity` and
 `isVerified`, and answers `{"verificationHistory": {...}}`. A verification
-without a received presentation gives HTTP 400.
+without a received presentation gives HTTP 400. An in-person verification
+(`iso18013_5`) gives HTTP 400 (`Revalidation is not available for an
+in-person verification (version iso18013_5): the response is encrypted with
+session keys that are deleted after the response`).
 
 ### Delete a verification
 `DELETE /v4/config/ows/verifier/verifications/{verificationId}` answers HTTP
