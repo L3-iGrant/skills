@@ -402,8 +402,9 @@ allowed. These members are refused: `clientIdScheme`, `responseMode`,
 `dcApiRequestType`, `expectedOrigins`, `encryptedResponseEncValuesSupported`,
 `directPostRedirectUri`, `transactionDataDefinitionType`,
 `transactionDataCredentialIds`, `scope` and `hasVerifierDisplayMetadata`
-(HTTP 400, `An in-person presentation definition (version iso18013_5) does
-not use <members>: remove them`). `null`, an empty string and an empty array
+(HTTP 400, `An in-person presentation definition does not use these
+members: <members>. Remove them and send the definition again (version
+iso18013_5).`). `null`, an empty string and an empty array
 count as not sent. An update of an `iso18013_5` definition clears the stored
 `clientIdScheme`, `responseMode`, `dcApiRequestType`, `expectedOrigins`,
 `encryptedResponseEncValuesSupported`, `directPostRedirectUri`, `scope` and
@@ -491,12 +492,15 @@ template from that definition. A missing, too short or unknown id gives HTTP
 Send `deviceEngagement` and `handover` exactly as the reader received them. Do
 not decode and encode them again: the wallet derives the session keys from its
 own bytes. For another version, the two fields are refused (HTTP 400,
-`deviceEngagement, handover are only for an in-person verification
-(presentation definition version iso18013_5): remove them`). For
-`iso18013_5`, a missing field gives HTTP 400 (`deviceEngagement is required
-for an in-person verification (presentation definition version iso18013_5)`),
-and the other fields are refused (`An in-person verification (presentation
-definition version iso18013_5) does not use <members>: remove them`), except
+`This presentation definition is not for an in-person verification, so it
+does not use these members: deviceEngagement, handover. Remove them and send
+the request again (only presentation definition version iso18013_5 uses
+them).`). For `iso18013_5`, a missing field gives HTTP 400 (`An in-person
+verification request needs deviceEngagement: the data that the reader app got
+from the wallet. Add it and send the request again (presentation definition
+version iso18013_5).`), and the other fields are refused (`An in-person
+verification does not use these members: <members>. Remove them and send the
+request again (presentation definition version iso18013_5).`), except
 `individualId` and `mapperId`, which only link the record to the individual:
 an in-person send sends no push notification. The individual must exist, but
 its push notification token is not checked (no HTTP 500 for a missing token).
@@ -660,11 +664,14 @@ ends whatever the result. These responses give HTTP 400:
   <time>. Send a new verification request.`). The record stays
   `request_sent`.
 - The request already has a response (`This in-person verification already
-  has a response. A request takes one response; send a new verification
-  request.`).
-- The SessionData cannot be read or decrypted (`The SessionData is not valid:
-  <reason>`, or `The data of the SessionData does not decrypt with SKDevice
-  and the first mdoc message counter`). The record becomes
+  has a response, and a request takes only one. To verify again, send a new
+  verification request.`).
+- The SessionData cannot be read or decrypted (`The response of the wallet
+  cannot be read. Send a new verification request to try again (SessionData:
+  <reason>).`, or `The response of the wallet cannot be decrypted, for example
+  because it is the answer to another request. Send a new verification request
+  to try again (SessionData: the data does not decrypt with SKDevice and the
+  first mdoc message counter).`). The record becomes
   `presentation_acked` with `isVerified` `false`.
 
 ### Revalidate a verification
@@ -673,9 +680,9 @@ has no request body. It checks the credential signatures, the revocation
 status, and the trust rule again, writes the new `presentationValidity` and
 `isVerified`, and answers `{"verificationHistory": {...}}`. A verification
 without a received presentation gives HTTP 400. An in-person verification
-(`iso18013_5`) gives HTTP 400 (`Revalidation is not available for an
-in-person verification (version iso18013_5): the response is encrypted with
-session keys that are deleted after the response`).
+(`iso18013_5`) gives HTTP 400 (`An in-person verification cannot be checked
+again: the keys that decrypt its response are deleted when the response is
+checked (presentation definition version iso18013_5, session keys).`).
 
 ### Delete a verification
 `DELETE /v4/config/ows/verifier/verifications/{verificationId}` answers HTTP
